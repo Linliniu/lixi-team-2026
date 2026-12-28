@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi">
-<head>a
+<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lì Xì Team - Lunar New Year Lucky Draw</title>
@@ -631,10 +631,15 @@
     </header>
 
     <div id="sync-notice" class="panel card" style="padding: 12px 18px; margin-bottom: 18px;">
-      <p class="hint" style="margin: 0;">
-        <strong>Lưu ý đồng bộ 10–24 thiết bị:</strong> Đang cấu hình đồng bộ qua Google Apps Script &amp; Sheet <strong>Lixi2026</strong>.
-        Nếu mở ẩn danh/máy khác vẫn thấy trống, hãy kiểm tra Web App đã bật <strong>Who has access: Anyone</strong> (và không bị chặn đăng nhập Workspace).
-      </p>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+        <p id="sync-notice-text" class="hint" style="margin: 0;">
+          <strong>Lưu ý đồng bộ 10–24 thiết bị:</strong> Đang cấu hình đồng bộ qua Google Apps Script &amp; Sheet <strong>Lixi2026</strong>.
+          Nếu mở ẩn danh/máy khác vẫn thấy trống, hãy kiểm tra Web App đã bật <strong>Who has access: Anyone</strong> (và không bị chặn đăng nhập Workspace).
+        </p>
+        <button id="btn-test-sync" class="btn" type="button" style="padding: 6px 12px; font-size: 0.78rem;">
+          Test kết nối Sheet
+        </button>
+      </div>
     </div>
 
     <section class="top-grid">
@@ -918,11 +923,11 @@
 
       // Google Sheet mục tiêu: Lixi2026
       const GOOGLE_SHEET_CONFIG = {
-        spreadsheetId: '1HrQ9U3IBMZdX_bPkviWMKO3G64lSk6Q-4a7prnoXDQM',
+        spreadsheetId: '1ncFXZbzCUMqDIxenGAYjstxiR3ptHuHIhCHY4mkXBm4',
         sheetName: 'Lixi2026',
-        gid: '240216022',
+        gid: '568285371',
         // Web App URL của Google Apps Script để 10-24 thiết bị đọc/ghi chung Sheet Lixi2026
-        appsScriptWebAppUrl: 'https://script.google.com/a/macros/shopeemobile-external.com/s/AKfycbyRkZgRd09wH8rRGAxrmdjXhhr99TKl13ldJ7tUnMdpRVOELm78aAWlfIWGyNcUkvCN/exec'
+        appsScriptWebAppUrl: 'https://script.google.com/macros/s/AKfycby9yvJbCk_m8_dM2tBRTfkl5usexTkggtSmgo2udTAEW-ScgKQt1_c2I_jcTOoU1zEiEw/exec'
       };
 
       // Nếu host trên GitHub Pages (không có biến môi trường __firebase_config), điền config Firebase vào đây để đồng bộ 10-24+ thiết bị.
@@ -1124,6 +1129,7 @@
       function updateSyncBadge() {
         var pill = byId('sync-status-pill');
         var notice = byId('sync-notice');
+        var noticeText = byId('sync-notice-text');
         var label = state.cloudStatus || (hasSheetsSync() ? 'Sheet Lixi2026' : (state.cloudEnabled ? 'Realtime Sync' : 'Local only'));
         var isConnected = Boolean(state.cloudEnabled) && !/lỗi|error/i.test(label);
 
@@ -1133,6 +1139,11 @@
         }
         if (notice) {
           notice.classList.toggle('hidden', isConnected);
+        }
+        if (noticeText && state.lastSyncError) {
+          noticeText.innerHTML =
+            '<strong>Lỗi đồng bộ Google Sheets:</strong> ' + escapeHtml(state.lastSyncError) +
+            ' — Kiểm tra lại link Apps Script (nên deploy bằng tài khoản Google cá nhân, <strong>Who has access: Anyone</strong>) và thử bấm <strong>Test kết nối Sheet</strong>.';
         }
       }
 
@@ -1310,25 +1321,36 @@
 
         var res = await fetch(url, { method: 'GET', cache: 'no-store' });
         if (!res.ok) throw new Error('Sheets GET failed: ' + res.status);
-        var payload = await res.json();
-        if (payload && payload.ok && payload.state) {
-          applyRemoteSnapshot(payload.state);
+        var text = await res.text();
+        var payload;
+        try {
+          payload = JSON.parse(text);
+        } catch (_parseErr) {
+          throw new Error('Apps Script trả về HTML/không phải JSON (có thể bị chặn đăng nhập Workspace hoặc CORS).');
+        }
+        if (payload && payload.ok) {
+          state.lastSyncError = '';
+          if (payload.state) {
+            applyRemoteSnapshot(payload.state);
+          }
           return true;
         }
-        return false;
+        throw new Error((payload && payload.error) || 'Sheets GET returned ok=false');
       }
 
       async function initSheetsPolling() {
         if (!hasSheetsSync()) return;
         try {
+          await pullFromGoogleSheets();
           state.cloudEnabled = true;
           state.cloudStatus = 'Sheet Lixi2026';
           updateSyncBadge();
-          await pullFromGoogleSheets();
           renderHeaderAndLogin();
         } catch (err) {
           console.error('Sheets initial pull error:', err);
-          state.cloudStatus = 'Sheet lỗi (fallback local)';
+          state.cloudEnabled = false;
+          state.cloudStatus = 'Sheet lỗi';
+          state.lastSyncError = err && err.message ? err.message : String(err);
           updateSyncBadge();
           renderHeaderAndLogin();
         }
@@ -1344,8 +1366,11 @@
             state.cloudStatus = 'Sheet Lixi2026';
             updateSyncBadge();
             renderHeaderAndLogin();
-          } catch (_e) {
-            // Giữ cache local nếu tạm mất mạng
+          } catch (err) {
+            state.cloudEnabled = false;
+            state.cloudStatus = 'Sheet lỗi';
+            state.lastSyncError = err && err.message ? err.message : String(err);
+            updateSyncBadge();
           }
         }, 5000);
       }
@@ -2567,21 +2592,22 @@
         byId('btn-export-csv').addEventListener('click', exportClaimsCsv);
       }
 
-      if (byId('btn-close-qr')) byId('btn-close-qr').addEventListener('click', closeQrModal);
-      if (byId('qr-modal')) {
-        byId('qr-modal').addEventListener('click', function (e) {
-          if (e.target && e.target.id === 'qr-modal') closeQrModal();
-        });
-      }
-      if (byId('btn-copy-transfer')) {
-        byId('btn-copy-transfer').addEventListener('click', function () {
-          if (!lastTransferText) return;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(lastTransferText).then(function () {
-              showToast('Đã copy thông tin chuyển khoản.', 'success');
-            }).catch(function () {
-              showToast('Không thể copy tự động.', 'info');
-            });
+      if (byId('btn-test-sync')) {
+        byId('btn-test-sync').addEventListener('click', async function () {
+          try {
+            showToast('Đang kiểm tra kết nối Google Sheets...', 'info');
+            await pullFromGoogleSheets();
+            state.cloudEnabled = true;
+            state.cloudStatus = 'Sheet Lixi2026';
+            updateSyncBadge();
+            renderHeaderAndLogin();
+            showToast('Kết nối Sheet Lixi2026 thành công!', 'success');
+          } catch (err) {
+            state.cloudEnabled = false;
+            state.cloudStatus = 'Sheet lỗi';
+            state.lastSyncError = err && err.message ? err.message : String(err);
+            updateSyncBadge();
+            showToast('Lỗi kết nối Sheet: ' + state.lastSyncError, 'error');
           }
         });
       }
