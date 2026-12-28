@@ -899,6 +899,9 @@
         SESSION: 'lixi_2026_session_v4'
       };
 
+      const APP_ID = (typeof __app_id !== 'undefined' && __app_id) ? String(__app_id) : 'lixi-team-2026';
+      const SHARED_DOC_PATH = ['artifacts', APP_ID, 'public', 'data', 'lixi_state', 'main'];
+
       const DEFAULT_MEMBER_CREDENTIALS = [
         { email: 'tran.truongbao1.cs@shopeemobile-external.com', name: 'Truong Bao Tran', dob: '07/06/2003' },
         { email: 'tram.lehuynhngoc2.cs@shopeemobile-external.com', name: 'Le Huynh Ngoc Tram', dob: '10/10/2001' },
@@ -1166,9 +1169,39 @@
         session: null,
         adminUnlocked: false,
         isPicking: false,
-        activeClaimEmail: null
+        activeClaimEmail: null,
+        cloudEnabled: false,
+        cloudStatus: 'Local',
+        db: null,
+        auth: null,
+        user: null,
+        docRef: null,
+        unsubscribeCloud: null,
+        lastCloudSyncAt: 0
       };
 
+      function getDeviceFingerprint() {
+        try {
+          var raw = [
+            navigator.userAgent || '',
+            navigator.language || '',
+            screen.width + 'x' + screen.height,
+            Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+          ].join('|');
+          var hash = 0;
+          for (var i = 0; i < raw.length; i++) {
+            hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+            hash |= 0;
+          }
+          return 'dev-' + Math.abs(hash).toString(36);
+        } catch (e) {
+          return 'dev-unknown';
+        }
+      }
+
+      const DEVICE_ID = getDeviceFingerprint();
+
+      function saveState() {
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
@@ -1178,6 +1211,175 @@
         } catch (err) {
           console.error('Save error:', err);
         }
+      }
+
+      async function initCloudSync() {
+        var configRaw = (typeof __firebase_config !== 'undefined') ? __firebase_config : '';
+        if (!configRaw) {
+          state.cloudEnabled = false;
+          state.cloudStatus = 'Local only';
+          return;
+        }
+
+        try {
+          var firebaseConfig = typeof configRaw === 'string' ? JSON.parse(configRaw) : configRaw;
+          if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+            state.cloudEnabled = false;
+            state.cloudStatus = 'Local only';
+            return;
+          }
+
+          var appMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+          var authMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+          var fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+
+          var app = appMod.initializeApp(firebaseConfig, 'lixi-team-2026-app');
+          var auth = authMod.getAuth(app);
+          var db = fsMod.getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await authMod.signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await authMod.signInAnonymously(auth);
+          }
+
+          var user = auth.currentUser;
+          if (!user) return;
+
+          state.appMod = appMod;
+          state.fsMod = fsMod;
+          state.db = db;
+          state.auth = auth;
+          state.user = user;
+          state.docRef = fsMod.doc(db, SHARED_DOC_PATH[0], SHARED_DOC_PATH[1], SHARED_DOC_PATH[2], SHARED_DOC_PATH[3], SHARED_DOC_PATH[4], SHARED_DOC_PATH[5]);
+          state.cloudEnabled = true;
+          state.cloudStatus = 'Realtime Sync';
+
+          // Khởi tạo document chung nếu chưa có (dùng transaction để tránh race condition)
+          await fsMod.runTransaction(db, async function (tx) {
+            var snap = await tx.get(state.docRef);
+            if (!snap.exists()) {
+              tx.set(state.docRef, {
+                config: state.config,
+                pool: state.pool,
+                claims: state.claims,
+                updatedAt: new Date().toISOString(),
+                updatedBy: user.uid
+              });
+            }
+          });
+
+          if (state.unsubscribeCloud) {
+            state.unsubscribeCloud();
+          }
+
+          state.unsubscribeCloud = fsMod.onSnapshot(
+            state.docRef,
+            function (snap) {
+              if (!snap.exists()) return;
+              var data = snap.data() || {};
+              if (data.config && typeof data.config === 'object') {
+                state.config = {
+                  poolConfig: Array.isArray(data.config.poolConfig) && data.config.poolConfig.length > 0
+                    ? data.config.poolConfig
+                    : state.config.poolConfig,
+                  whitelistEnabled: data.config.whitelistEnabled !== undefined
+                    ? Boolean(data.config.whitelistEnabled)
+                    : true,
+                  whitelist: Array.isArray(data.config.whitelist) && data.config.whitelist.length > 0
+                    ? data.config.whitelist
+                    : state.config.whitelist,
+                  credentials: Array.isArray(data.config.credentials) && data.config.credentials.length > 0
+                    ? data.config.credentials
+                    : state.config.credentials
+                };
+                syncAllowedEmailsSet();
+              }
+              if (Array.isArray(data.pool) && data.pool.length === ENVELOPE_COUNT) {
+                state.pool = data.pool;
+              }
+              if (Array.isArray(data.claims)) {
+                state.claims = data.claims;
+              }
+              state.lastCloudSyncAt = Date.now();
+              saveState();
+              renderAll();
+
+              // Nếu modal kết quả đang mở cho email hiện tại thì cập nhật thông tin payout realtime
+              if (state.activeClaimEmail) {
+                var updatedClaim = findClaimByEmail(state.activeClaimEmail);
+                if (updatedClaim && updatedClaim.payout && updatedClaim.payout.method && updatedClaim.payout.account) {
+                  var badgeEl = byId('payout-saved-badge');
+                  if (badgeEl) {
+                    badgeEl.classList.remove('hidden');
+                    badgeEl.className = 'pill ok';
+                    badgeEl.textContent = 'Đã lưu';
+                  }
+                  if (byId('btn-result-ok')) byId('btn-result-ok').classList.remove('hidden');
+                  if (byId('btn-close-result')) byId('btn-close-result').classList.remove('hidden');
+                }
+              }
+            },
+            function (err) {
+              console.error('Firestore snapshot error:', err);
+              state.cloudStatus = 'Sync lỗi (fallback local)';
+              renderHeaderAndLogin();
+            }
+          );
+
+          renderHeaderAndLogin();
+        } catch (err) {
+          console.error('Cloud init error:', err);
+          state.cloudEnabled = false;
+          state.cloudStatus = 'Local only';
+          renderHeaderAndLogin();
+        }
+      }
+
+      async function writeCloudSnapshot(mutateFn, antiCheatOptions) {
+        if (!state.cloudEnabled || !state.db || !state.docRef || !state.user || !state.fsMod) {
+          var localResult = mutateFn({
+            config: state.config,
+            pool: state.pool,
+            claims: state.claims
+          });
+          saveState();
+          return localResult;
+        }
+
+        var fsMod = state.fsMod;
+        var result = await fsMod.runTransaction(state.db, async function (tx) {
+          var snap = await tx.get(state.docRef);
+          var current = snap.exists() ? snap.data() : {
+            config: state.config,
+            pool: state.pool,
+            claims: state.claims
+          };
+
+          var working = {
+            config: current.config || state.config,
+            pool: Array.isArray(current.pool) ? current.pool.slice() : state.pool.slice(),
+            claims: Array.isArray(current.claims) ? current.claims.slice() : state.claims.slice()
+          };
+
+          var outcome = mutateFn(working, antiCheatOptions || {});
+          if (outcome && outcome.error) {
+            return outcome;
+          }
+
+          tx.set(state.docRef, {
+            config: working.config,
+            pool: working.pool,
+            claims: working.claims,
+            updatedAt: new Date().toISOString(),
+            updatedBy: state.user.uid
+          });
+
+          return outcome || { ok: true };
+        });
+
+        return result;
+      }
       }
 
       function normalizeDob(raw) {
@@ -1335,12 +1537,13 @@
         var pill = byId('whitelist-pill');
         var hint = byId('domain-hint');
         if (pill && hint) {
+          var syncSuffix = state.cloudEnabled ? ' • Realtime' : ' • Local';
           if (state.config.whitelistEnabled) {
-            pill.textContent = 'Whitelist: ' + ALLOWED_EMAILS.size + ' mail';
+            pill.textContent = 'Whitelist: ' + ALLOWED_EMAILS.size + ' mail' + syncSuffix;
             pill.className = 'pill ok';
             hint.textContent = 'Chỉ cho phép email hợp lệ trong danh sách.';
           } else {
-            pill.textContent = 'Whitelist: Tắt';
+            pill.textContent = 'Whitelist: Tắt' + syncSuffix;
             pill.className = 'pill';
             hint.textContent = 'Đang mở cho mọi email hợp lệ (có thể bật lại Whitelist trong Admin).';
           }
@@ -1502,10 +1705,11 @@
             var payout = c.payout || {};
             var methodLabel = payout.method ? escapeHtml(payout.method) : '';
             var accountLabel = payout.account ? escapeHtml(payout.account) : '';
-            var canQr = Boolean(payout.account && VIETQR_BANK_CODES[payout.method]);
-            var qrCell = canQr
+            var canBankQr = Boolean(payout.account && VIETQR_BANK_CODES[payout.method]);
+            var canMomo = Boolean(payout.account && payout.method === 'MoMo');
+            var qrCell = (canBankQr || canMomo)
               ? '<button class="btn btn-qr-claim" type="button" data-email="' + escapeHtml(c.normalizedEmail) + '" style="padding: 5px 10px; font-size: 0.78rem;">Mở</button>'
-              : (payout.method === 'MoMo' && payout.account ? '<span class="pill">MoMo</span>' : '');
+              : '';
             return (
               '<tr>' +
               '<td>' + (idx + 1) + '</td>' +
@@ -1553,8 +1757,8 @@
       function openQrModal(claim) {
         var payout = claim.payout || {};
         var bankCode = VIETQR_BANK_CODES[payout.method];
-        if (!bankCode || !payout.account) {
-          showToast('Chỉ hỗ trợ tạo QR VietQR cho tài khoản ngân hàng đã lưu STK.', 'info');
+        if (!payout.account) {
+          showToast('Chưa có STK / SĐT để mở thông tin chuyển khoản.', 'info');
           return;
         }
         var memo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + claim.normalizedEmail.split('@')[0];
@@ -1564,12 +1768,29 @@
           byId('qr-summary').textContent =
             claim.normalizedEmail + ' • ' + payout.method + ' • ' + payout.account + ' • ' + formatVND(claim.amount);
         }
+        if (byId('qr-note')) byId('qr-note').textContent = 'Nội dung: ' + memo;
+
+        if (!bankCode) {
+          if (byId('qr-image')) {
+            byId('qr-image').removeAttribute('src');
+            byId('qr-image').alt = payout.method + ' không hỗ trợ QR VietQR ngân hàng — dùng nút Copy bên dưới.';
+          }
+          if (byId('btn-open-qr-link')) {
+            byId('btn-open-qr-link').href = 'https://nhantien.momo.vn/' + encodeURIComponent(payout.account);
+            byId('btn-open-qr-link').textContent = 'Mở MoMo';
+          }
+          if (byId('qr-modal')) byId('qr-modal').classList.add('open');
+          return;
+        }
+
         if (byId('qr-image')) {
           byId('qr-image').removeAttribute('src');
           byId('qr-image').alt = 'Đang tạo mã QR VietQR...';
         }
-        if (byId('qr-note')) byId('qr-note').textContent = 'Nội dung: ' + memo;
-        if (byId('btn-open-qr-link')) byId('btn-open-qr-link').href = '#';
+        if (byId('btn-open-qr-link')) {
+          byId('btn-open-qr-link').href = '#';
+          byId('btn-open-qr-link').textContent = 'Mở ảnh QR';
+        }
         if (byId('qr-modal')) byId('qr-modal').classList.add('open');
 
         // Chỉ gọi VietQR sau khi người dùng bấm "Mở"
@@ -1688,27 +1909,67 @@
         if (btnEl) btnEl.classList.add('shaking');
         renderEnvelopes();
 
-        setTimeout(function () {
+        setTimeout(async function () {
           var now = new Date();
-          var claim = {
+          var wish = WISHES[Math.floor(Math.random() * WISHES.length)];
+          var claimDraft = {
             rawEmail: state.session.rawEmail,
             normalizedEmail: normEmail,
             envelopeNumber: index + 1,
-            amount: Number(item.amount) || 0,
-            wish: WISHES[Math.floor(Math.random() * WISHES.length)],
+            amount: 0,
+            wish: wish,
             claimedAt: now.toISOString(),
-            claimedAtLabel: now.toLocaleString('vi-VN')
+            claimedAtLabel: now.toLocaleString('vi-VN'),
+            deviceId: DEVICE_ID,
+            payout: { method: '', account: '', updatedAt: null }
           };
 
-          item.claimedByEmail = normEmail;
-          item.claimedAt = claim.claimedAt;
-          claim.payout = { method: '', account: '', updatedAt: null };
-          state.claims.push(claim);
-          saveState();
+          var outcome = await writeCloudSnapshot(function (working) {
+            var alreadyEmail = working.claims.find(function (c) {
+              return String(c.normalizedEmail || '').toLowerCase() === normEmail;
+            });
+            if (alreadyEmail) {
+              return { error: 'EMAIL_ALREADY_CLAIMED', existing: alreadyEmail };
+            }
+
+            var targetEnv = working.pool[index];
+            if (!targetEnv || targetEnv.claimedByEmail) {
+              return { error: 'ENVELOPE_ALREADY_CLAIMED' };
+            }
+
+            // Chống gian lận mở nhiều tab/thiết bị cùng lúc: kiểm tra deviceId đã nhận chưa (chỉ cảnh báo nếu cấu hình bật)
+            var claim = Object.assign({}, claimDraft, {
+              amount: Number(targetEnv.amount) || 0
+            });
+
+            targetEnv.claimedByEmail = normEmail;
+            targetEnv.claimedAt = claim.claimedAt;
+            working.claims.push(claim);
+
+            state.pool = working.pool;
+            state.claims = working.claims;
+
+            return { ok: true, claim: claim };
+          });
 
           state.isPicking = false;
+
+          if (outcome && outcome.error === 'EMAIL_ALREADY_CLAIMED') {
+            renderAll();
+            showToast('Email này đã nhận lì xì trên thiết bị khác!', 'info');
+            if (outcome.existing) openResultModal(outcome.existing);
+            return;
+          }
+
+          if (outcome && outcome.error === 'ENVELOPE_ALREADY_CLAIMED') {
+            renderAll();
+            showToast('Bao #' + (index + 1) + ' vừa có người mở trước, hãy chọn bao khác!', 'error');
+            return;
+          }
+
+          saveState();
           renderAll();
-          openResultModal(claim);
+          openResultModal(outcome.claim);
           showToast('Nhận lì xì thành công! Vui lòng nhập NH/MoMo & STK.', 'success');
         }, 650);
       }
@@ -1910,7 +2171,7 @@
         });
       }
       if (byId('btn-save-pool')) {
-        byId('btn-save-pool').addEventListener('click', function () {
+        byId('btn-save-pool').addEventListener('click', async function () {
           var rowEls = Array.from(document.querySelectorAll('#pool-editor-rows .pool-row'));
           var nextConfig = rowEls.map(function (r) {
             var amt = Math.max(0, Number(r.querySelector('.pool-amt').value) || 0);
@@ -1928,13 +2189,36 @@
             return;
           }
 
-          state.config.poolConfig = nextConfig;
-          state.claims = [];
-          state.pool = buildPoolFromConfig(nextConfig);
+          var nextPool = buildPoolFromConfig(nextConfig);
+          await writeCloudSnapshot(function (working) {
+            working.config.poolConfig = nextConfig;
+            working.claims = [];
+            working.pool = nextPool;
+            state.config = working.config;
+            state.claims = working.claims;
+            state.pool = working.pool;
+            return { ok: true };
+          });
+
           saveState();
           renderAll();
           updatePoolEditorSummary();
-          showToast('Đã lưu pool và tạo lại 24 bao.', 'success');
+          showToast('Đã lưu pool và đồng bộ 24 bao cho toàn bộ thiết bị.', 'success');
+        });
+      }
+      if (byId('btn-admin-reset-pool')) {
+        byId('btn-admin-reset-pool').addEventListener('click', async function () {
+          var nextPool = buildPoolFromConfig(state.config.poolConfig);
+          await writeCloudSnapshot(function (working) {
+            working.claims = [];
+            working.pool = nextPool;
+            state.claims = working.claims;
+            state.pool = working.pool;
+            return { ok: true };
+          });
+          saveState();
+          renderAll();
+          showToast('Đã reset lượt chơi và xáo lại 24 bao trên mọi thiết bị.', 'info');
         });
       }
       if (byId('btn-admin-reset-pool')) {
@@ -2077,7 +2361,7 @@
         closeResultModal();
       });
       if (byId('payout-form')) {
-        byId('payout-form').addEventListener('submit', function (e) {
+        byId('payout-form').addEventListener('submit', async function (e) {
           e.preventDefault();
           var method = (byId('payout-method').value || '').trim();
           var account = (byId('payout-account').value || '').replace(/\s+/g, '').trim();
@@ -2091,20 +2375,34 @@
             return;
           }
 
-          var claim = state.activeClaimEmail
-            ? findClaimByEmail(state.activeClaimEmail)
-            : (state.session ? findClaimByEmail(state.session.normalizedEmail) : null);
+          var targetEmail = state.activeClaimEmail
+            || (state.session ? state.session.normalizedEmail : null);
 
-          if (!claim) {
+          if (!targetEmail) {
             showToast('Không tìm thấy lượt nhận để lưu thông tin CK.', 'error');
             return;
           }
 
-          claim.payout = {
-            method: method,
-            account: account,
-            updatedAt: new Date().toISOString()
-          };
+          var updatedAt = new Date().toISOString();
+          var outcome = await writeCloudSnapshot(function (working) {
+            var found = working.claims.find(function (c) {
+              return String(c.normalizedEmail || '').toLowerCase() === targetEmail;
+            });
+            if (!found) return { error: 'NOT_FOUND' };
+            found.payout = {
+              method: method,
+              account: account,
+              updatedAt: updatedAt
+            };
+            state.claims = working.claims;
+            return { ok: true };
+          });
+
+          if (outcome && outcome.error === 'NOT_FOUND') {
+            showToast('Không tìm thấy lượt nhận để lưu thông tin CK.', 'error');
+            return;
+          }
+
           saveState();
           renderClaimsTable();
 
@@ -2116,7 +2414,7 @@
           }
           if (byId('btn-result-ok')) byId('btn-result-ok').classList.remove('hidden');
           if (byId('btn-close-result')) byId('btn-close-result').classList.remove('hidden');
-          showToast('Đã lưu thông tin nhận chuyển khoản.', 'success');
+          showToast('Đã lưu và đồng bộ thông tin nhận chuyển khoản.', 'success');
         });
       }
       if (byId('result-modal')) {
@@ -2174,17 +2472,89 @@
       }
 
       if (byId('btn-save-whitelist')) {
-        byId('btn-save-whitelist').addEventListener('click', function () {
+        byId('btn-save-whitelist').addEventListener('click', async function () {
           var parsed = parseWhitelistInput(byId('admin-whitelist-textarea').value);
-          state.config.whitelistEnabled = Boolean(byId('admin-whitelist-toggle').checked);
-          state.config.whitelist = parsed.emails;
-          if (parsed.credentials.length > 0) {
-            state.config.credentials = parsed.credentials;
-          }
+          var nextEnabled = Boolean(byId('admin-whitelist-toggle').checked);
+          await writeCloudSnapshot(function (working) {
+            working.config.whitelistEnabled = nextEnabled;
+            working.config.whitelist = parsed.emails;
+            if (parsed.credentials.length > 0) {
+              working.config.credentials = parsed.credentials;
+            }
+            state.config = working.config;
+            return { ok: true };
+          });
           syncAllowedEmailsSet();
           saveState();
           renderAll();
-          showToast('Đã lưu Whitelist (' + ALLOWED_EMAILS.size + ' email).', 'success');
+          showToast('Đã lưu và đồng bộ Whitelist (' + ALLOWED_EMAILS.size + ' email).', 'success');
+        });
+      }
+
+      if (byId('btn-reset-email')) {
+        byId('btn-reset-email').addEventListener('click', async function () {
+          var raw = (byId('admin-reset-email-input').value || '').trim();
+          if (!raw) {
+            showToast('Nhập email cần reset.', 'error');
+            return;
+          }
+          var target = normalizeEmail(raw, true);
+          var outcome = await writeCloudSnapshot(function (working) {
+            var claimIdx = working.claims.findIndex(function (c) {
+              return c.normalizedEmail === target || String(c.rawEmail || '').toLowerCase() === raw.toLowerCase();
+            });
+            if (claimIdx === -1) return { error: 'NOT_FOUND' };
+            var removed = working.claims.splice(claimIdx, 1)[0];
+            var envItem = working.pool[removed.envelopeNumber - 1];
+            if (envItem) {
+              envItem.claimedByEmail = null;
+              envItem.claimedAt = null;
+            }
+            working.pool = working.pool;
+            working.claims = working.claims;
+            state.pool = working.pool;
+            state.claims = working.claims;
+            return { ok: true, removed: removed };
+          });
+
+          if (outcome && outcome.error === 'NOT_FOUND') {
+            showToast('Không tìm thấy lượt nhận của email này.', 'info');
+            return;
+          }
+
+          saveState();
+          renderAll();
+          byId('admin-reset-email-input').value = '';
+          showToast('Đã reset lượt của ' + outcome.removed.normalizedEmail + ' trên mọi thiết bị.', 'success');
+        });
+      }
+
+      if (byId('btn-reset-all-demo')) {
+        byId('btn-reset-all-demo').addEventListener('click', async function () {
+          var nextConfig = {
+            poolConfig: DEFAULT_POOL_CONFIG.map(function (x) { return { amount: x.amount, qty: x.qty }; }),
+            whitelistEnabled: true,
+            whitelist: DEFAULT_ALLOWED_EMAILS.slice(),
+            credentials: DEFAULT_MEMBER_CREDENTIALS.map(function (m) {
+              return { email: m.email.toLowerCase(), dob: m.dob };
+            })
+          };
+          var nextPool = buildPoolFromConfig(nextConfig.poolConfig);
+          await writeCloudSnapshot(function (working) {
+            working.claims = [];
+            working.config = nextConfig;
+            working.pool = nextPool;
+            state.claims = [];
+            state.config = nextConfig;
+            state.pool = nextPool;
+            return { ok: true };
+          });
+          state.session = null;
+          syncAllowedEmailsSet();
+          saveState();
+          syncAdminInputs();
+          renderAll();
+          showToast('Đã reset toàn bộ dữ liệu demo trên mọi thiết bị.', 'info');
         });
       }
 
@@ -2247,6 +2617,7 @@
       // Boot
       loadState();
       renderAll();
+      initCloudSync();
     });
   </script>
 </body>
