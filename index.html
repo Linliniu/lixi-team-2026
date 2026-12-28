@@ -125,6 +125,12 @@
       color: #bbf7d0;
     }
 
+    .pill.warn {
+      border-color: rgba(245, 158, 11, 0.6);
+      background: rgba(245, 158, 11, 0.16);
+      color: #fde68a;
+    }
+
     .btn {
       border: 1px solid rgba(246, 196, 83, 0.42);
       background: rgba(255, 255, 255, 0.08);
@@ -619,9 +625,17 @@
       </div>
       <div class="header-actions">
         <span id="whitelist-pill" class="pill ok">Whitelist: 24 mail</span>
+        <span id="sync-status-pill" class="pill warn" title="Trạng thái đồng bộ dữ liệu đa thiết bị">Sync: Local only</span>
         <button id="btn-open-admin" class="btn" type="button">Admin</button>
       </div>
     </header>
+
+    <div id="sync-notice" class="panel card" style="padding: 12px 18px; margin-bottom: 18px;">
+      <p class="hint" style="margin: 0;">
+        <strong>Lưu ý đồng bộ 10–24 thiết bị:</strong> Link GitHub Pages mặc định chạy <strong>Local only</strong> (mở trình duyệt mới/ẩn danh sẽ trống).
+        Để mọi thiết bị thấy chung dữ liệu realtime, hãy điền <code>GITHUB_PAGES_FIREBASE_CONFIG</code> trong <code>index.html</code> và bật Firestore + Anonymous Auth.
+      </p>
+    </div>
 
     <section class="top-grid">
       <div class="panel card">
@@ -902,6 +916,15 @@
       const APP_ID = (typeof __app_id !== 'undefined' && __app_id) ? String(__app_id) : 'lixi-team-2026';
       const SHARED_DOC_PATH = ['artifacts', APP_ID, 'public', 'data', 'lixi_state', 'main'];
 
+      // Google Sheet mục tiêu: Lixi2026
+      const GOOGLE_SHEET_CONFIG = {
+        spreadsheetId: '1HrQ9U3IBMZdX_bPkviWMKO3G64lSk6Q-4a7prnoXDQM',
+        sheetName: 'Lixi2026',
+        gid: '240216022',
+        // Web App URL của Google Apps Script để 10-24 thiết bị đọc/ghi chung Sheet Lixi2026
+        appsScriptWebAppUrl: 'https://script.google.com/a/macros/shopeemobile-external.com/s/AKfycbyRkZgRd09wH8rRGAxrmdjXhhr99TKl13ldJ7tUnMdpRVOELm78aAWlfIWGyNcUkvCN/exec'
+      };
+
       // Nếu host trên GitHub Pages (không có biến môi trường __firebase_config), điền config Firebase vào đây để đồng bộ 10-24+ thiết bị.
       const GITHUB_PAGES_FIREBASE_CONFIG = {
         apiKey: '',
@@ -1098,6 +1121,21 @@
         }, 3400);
       }
 
+      function updateSyncBadge() {
+        var pill = byId('sync-status-pill');
+        var notice = byId('sync-notice');
+        var label = state.cloudStatus || (hasSheetsSync() ? 'Sheet Lixi2026' : (state.cloudEnabled ? 'Realtime Sync' : 'Local only'));
+        var isConnected = Boolean(state.cloudEnabled) && !/lỗi|error/i.test(label);
+
+        if (pill) {
+          pill.textContent = 'Sync: ' + label;
+          pill.className = isConnected ? 'pill ok' : 'pill warn';
+        }
+        if (notice) {
+          notice.classList.toggle('hidden', isConnected);
+        }
+      }
+
       function setLoginError(message) {
         var errEl = byId('login-error');
         var inputEl = byId('email-input');
@@ -1223,7 +1261,101 @@
         }
       }
 
+      function hasSheetsSync() {
+        return Boolean(
+          GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl &&
+          /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/)?macros\/s\//i.test(GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl.trim())
+        );
+      }
+
+      function applyRemoteSnapshot(data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.config && typeof data.config === 'object') {
+          state.config = {
+            poolConfig: Array.isArray(data.config.poolConfig) && data.config.poolConfig.length > 0
+              ? data.config.poolConfig
+              : state.config.poolConfig,
+            whitelistEnabled: data.config.whitelistEnabled !== undefined
+              ? Boolean(data.config.whitelistEnabled)
+              : true,
+            whitelist: Array.isArray(data.config.whitelist) && data.config.whitelist.length > 0
+              ? data.config.whitelist
+              : state.config.whitelist,
+            credentials: Array.isArray(data.config.credentials) && data.config.credentials.length > 0
+              ? data.config.credentials
+              : state.config.credentials
+          };
+          syncAllowedEmailsSet();
+        }
+        if (Array.isArray(data.pool) && data.pool.length === ENVELOPE_COUNT) {
+          state.pool = data.pool;
+        }
+        if (Array.isArray(data.claims)) {
+          state.claims = data.claims;
+        }
+        state.lastCloudSyncAt = Date.now();
+        saveState();
+        renderAll();
+      }
+
+      async function pullFromGoogleSheets() {
+        if (!hasSheetsSync()) return false;
+        var baseUrl = GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl.trim();
+        var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
+        var url = baseUrl + sep +
+          'action=state' +
+          '&spreadsheetId=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.spreadsheetId) +
+          '&sheetName=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.sheetName) +
+          '&_t=' + Date.now();
+
+        var res = await fetch(url, { method: 'GET', cache: 'no-store' });
+        if (!res.ok) throw new Error('Sheets GET failed: ' + res.status);
+        var payload = await res.json();
+        if (payload && payload.ok && payload.state) {
+          applyRemoteSnapshot(payload.state);
+          return true;
+        }
+        return false;
+      }
+
+      async function initSheetsPolling() {
+        if (!hasSheetsSync()) return;
+        try {
+          state.cloudEnabled = true;
+          state.cloudStatus = 'Sheet Lixi2026';
+          updateSyncBadge();
+          await pullFromGoogleSheets();
+          renderHeaderAndLogin();
+        } catch (err) {
+          console.error('Sheets initial pull error:', err);
+          state.cloudStatus = 'Sheet lỗi (fallback local)';
+          updateSyncBadge();
+          renderHeaderAndLogin();
+        }
+
+        if (state.sheetsPollTimer) {
+          clearInterval(state.sheetsPollTimer);
+        }
+        state.sheetsPollTimer = setInterval(async function () {
+          if (state.isPicking) return;
+          try {
+            await pullFromGoogleSheets();
+            state.cloudEnabled = true;
+            state.cloudStatus = 'Sheet Lixi2026';
+            updateSyncBadge();
+            renderHeaderAndLogin();
+          } catch (_e) {
+            // Giữ cache local nếu tạm mất mạng
+          }
+        }, 5000);
+      }
+
       async function initCloudSync() {
+        if (hasSheetsSync()) {
+          await initSheetsPolling();
+          return;
+        }
+
         var configRaw = (typeof __firebase_config !== 'undefined') ? __firebase_config : '';
         var firebaseConfig = null;
 
@@ -1236,10 +1368,15 @@
         if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
           state.cloudEnabled = false;
           state.cloudStatus = 'Local only';
+          updateSyncBadge();
+          renderHeaderAndLogin();
           return;
         }
 
         try {
+          state.cloudStatus = 'Đang kết nối...';
+          updateSyncBadge();
+
           var appMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
           var authMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
           var fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
@@ -1255,7 +1392,12 @@
           }
 
           var user = auth.currentUser;
-          if (!user) return;
+          if (!user) {
+            state.cloudEnabled = false;
+            state.cloudStatus = 'Auth lỗi';
+            updateSyncBadge();
+            return;
+          }
 
           state.appMod = appMod;
           state.fsMod = fsMod;
@@ -1265,6 +1407,7 @@
           state.docRef = fsMod.doc(db, SHARED_DOC_PATH[0], SHARED_DOC_PATH[1], SHARED_DOC_PATH[2], SHARED_DOC_PATH[3], SHARED_DOC_PATH[4], SHARED_DOC_PATH[5]);
           state.cloudEnabled = true;
           state.cloudStatus = 'Realtime Sync';
+          updateSyncBadge();
 
           await fsMod.runTransaction(db, async function (tx) {
             var snap = await tx.get(state.docRef);
@@ -1331,8 +1474,11 @@
             },
             function (err) {
               console.error('Firestore snapshot error:', err);
-              state.cloudStatus = 'Sync lỗi (fallback local)';
+              state.cloudEnabled = false;
+              state.cloudStatus = 'Rules/Sync lỗi';
+              updateSyncBadge();
               renderHeaderAndLogin();
+              showToast('Không thể đồng bộ Firestore (kiểm tra Rules & Anonymous Auth).', 'error');
             }
           );
 
@@ -1341,11 +1487,85 @@
           console.error('Cloud init error:', err);
           state.cloudEnabled = false;
           state.cloudStatus = 'Local only';
+          updateSyncBadge();
           renderHeaderAndLogin();
+          showToast('Đang chạy Local only (chưa kết nối được Firebase).', 'info');
         }
       }
 
       async function writeCloudSnapshot(mutateFn, antiCheatOptions) {
+        if (hasSheetsSync()) {
+          var url = GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl.trim();
+          var latestState = {
+            config: state.config,
+            pool: state.pool,
+            claims: state.claims
+          };
+          try {
+            var getSep = url.indexOf('?') === -1 ? '?' : '&';
+            var getRes = await fetch(
+              url + getSep + 'action=state&spreadsheetId=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.spreadsheetId) + '&sheetName=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.sheetName) + '&_t=' + Date.now(),
+              { method: 'GET', cache: 'no-store' }
+            );
+            if (getRes.ok) {
+              var getJson = await getRes.json();
+              if (getJson && getJson.ok && getJson.state) {
+                latestState = {
+                  config: getJson.state.config || state.config,
+                  pool: Array.isArray(getJson.state.pool) ? getJson.state.pool.slice() : state.pool.slice(),
+                  claims: Array.isArray(getJson.state.claims) ? getJson.state.claims.slice() : state.claims.slice()
+                };
+              }
+            }
+          } catch (_e) {}
+
+          var working = {
+            config: latestState.config,
+            pool: Array.isArray(latestState.pool) ? latestState.pool.slice() : state.pool.slice(),
+            claims: Array.isArray(latestState.claims) ? latestState.claims.slice() : state.claims.slice()
+          };
+
+          var outcome = mutateFn(working, antiCheatOptions || {});
+          if (outcome && outcome.error) {
+            applyRemoteSnapshot(working);
+            return outcome;
+          }
+
+          var postRes = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'commit',
+              spreadsheetId: GOOGLE_SHEET_CONFIG.spreadsheetId,
+              sheetName: GOOGLE_SHEET_CONFIG.sheetName,
+              state: {
+                config: working.config,
+                pool: working.pool,
+                claims: working.claims,
+                updatedAt: new Date().toISOString(),
+                deviceId: DEVICE_ID
+              },
+              claim: outcome && outcome.claim ? outcome.claim : null
+            })
+          });
+
+          if (!postRes.ok) {
+            throw new Error('Sheets POST failed: ' + postRes.status);
+          }
+
+          var postJson = await postRes.json();
+          if (postJson && postJson.error) {
+            if (postJson.state) applyRemoteSnapshot(postJson.state);
+            return postJson;
+          }
+          if (postJson && postJson.state) {
+            applyRemoteSnapshot(postJson.state);
+          } else {
+            applyRemoteSnapshot(working);
+          }
+          return outcome || { ok: true };
+        }
+
         if (!state.cloudEnabled || !state.db || !state.docRef || !state.user || !state.fsMod) {
           var localResult = mutateFn({
             config: state.config,
@@ -1554,7 +1774,9 @@
         var pill = byId('whitelist-pill');
         var hint = byId('domain-hint');
         if (pill && hint) {
-          var syncSuffix = state.cloudEnabled ? ' • Realtime' : ' • Local';
+          var syncSuffix = hasSheetsSync()
+            ? ' • Sheet Lixi2026'
+            : (state.cloudEnabled ? ' • Realtime' : ' • Local');
           if (state.config.whitelistEnabled) {
             pill.textContent = 'Whitelist: ' + ALLOWED_EMAILS.size + ' mail' + syncSuffix;
             pill.className = 'pill ok';
@@ -1787,13 +2009,6 @@
         if (byId('qr-summary')) {
           byId('qr-summary').textContent =
             csName + ' • ' + payout.method + ' • ' + payout.account + ' • ' + formatVND(claim.amount);
-        }
-        var memo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + claim.normalizedEmail.split('@')[0];
-        lastTransferText = payout.method + ' - ' + payout.account + ' - ' + formatVND(claim.amount) + ' - ' + memo;
-
-        if (byId('qr-summary')) {
-          byId('qr-summary').textContent =
-            claim.normalizedEmail + ' • ' + payout.method + ' • ' + payout.account + ' • ' + formatVND(claim.amount);
         }
         if (byId('qr-note')) byId('qr-note').textContent = 'Nội dung: ' + memo;
 
@@ -2600,6 +2815,7 @@
 
       // Boot
       loadState();
+      updateSyncBadge();
       renderAll();
       initCloudSync();
     });
