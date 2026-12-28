@@ -902,6 +902,16 @@
       const APP_ID = (typeof __app_id !== 'undefined' && __app_id) ? String(__app_id) : 'lixi-team-2026';
       const SHARED_DOC_PATH = ['artifacts', APP_ID, 'public', 'data', 'lixi_state', 'main'];
 
+      // Nếu host trên GitHub Pages (không có biến môi trường __firebase_config), điền config Firebase vào đây để đồng bộ 10-24+ thiết bị.
+      const GITHUB_PAGES_FIREBASE_CONFIG = {
+        apiKey: '',
+        authDomain: '',
+        projectId: '',
+        storageBucket: '',
+        messagingSenderId: '',
+        appId: ''
+      };
+
       const DEFAULT_MEMBER_CREDENTIALS = [
         { email: 'tran.truongbao1.cs@shopeemobile-external.com', name: 'Truong Bao Tran', dob: '07/06/2003' },
         { email: 'tram.lehuynhngoc2.cs@shopeemobile-external.com', name: 'Le Huynh Ngoc Tram', dob: '10/10/2001' },
@@ -960,6 +970,18 @@
         { amount: 456789, qty: 1 }
       ];
 
+      const VIETQR_BANK_CODES = {
+        'Vietcombank': 'VCB',
+        'Techcombank': 'TCB',
+        'MB Bank': 'MB',
+        'ACB': 'ACB',
+        'VPBank': 'VPB',
+        'TPBank': 'TPB',
+        'BIDV': 'BIDV',
+        'Agribank': 'VBA',
+        'Sacombank': 'STB'
+      };
+
       const WISHES = [
         'Chúc mừng năm mới, vạn sự như ý!',
         'An khang thịnh vượng!',
@@ -986,18 +1008,6 @@
         'Chuyện gì cũng suôn sẻ!',
         'Năm mới rực rỡ!'
       ];
-
-      const VIETQR_BANK_CODES = {
-        'Vietcombank': 'VCB',
-        'Techcombank': 'TCB',
-        'MB Bank': 'MB',
-        'ACB': 'ACB',
-        'VPBank': 'VPB',
-        'TPBank': 'TPB',
-        'BIDV': 'BIDV',
-        'Agribank': 'VBA',
-        'Sacombank': 'STB'
-      };
 
       function byId(id) {
         return document.getElementById(id);
@@ -1155,6 +1165,7 @@
 
       const ALLOWED_EMAILS = new Set(DEFAULT_ALLOWED_EMAILS.map(function (e) { return e.toLowerCase(); }));
       const MEMBER_DOB_MAP = new Map();
+      const MEMBER_NAME_MAP = new Map();
       const state = {
         config: {
           poolConfig: DEFAULT_POOL_CONFIG.map(function (x) { return { amount: x.amount, qty: x.qty }; }),
@@ -1202,7 +1213,6 @@
       const DEVICE_ID = getDeviceFingerprint();
 
       function saveState() {
-      function saveState() {
         try {
           localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
           localStorage.setItem(STORAGE_KEYS.POOL, JSON.stringify(state.pool));
@@ -1215,20 +1225,21 @@
 
       async function initCloudSync() {
         var configRaw = (typeof __firebase_config !== 'undefined') ? __firebase_config : '';
-        if (!configRaw) {
+        var firebaseConfig = null;
+
+        if (configRaw) {
+          firebaseConfig = typeof configRaw === 'string' ? JSON.parse(configRaw) : configRaw;
+        } else if (GITHUB_PAGES_FIREBASE_CONFIG && GITHUB_PAGES_FIREBASE_CONFIG.apiKey && GITHUB_PAGES_FIREBASE_CONFIG.projectId) {
+          firebaseConfig = GITHUB_PAGES_FIREBASE_CONFIG;
+        }
+
+        if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
           state.cloudEnabled = false;
           state.cloudStatus = 'Local only';
           return;
         }
 
         try {
-          var firebaseConfig = typeof configRaw === 'string' ? JSON.parse(configRaw) : configRaw;
-          if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
-            state.cloudEnabled = false;
-            state.cloudStatus = 'Local only';
-            return;
-          }
-
           var appMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
           var authMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
           var fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
@@ -1255,7 +1266,6 @@
           state.cloudEnabled = true;
           state.cloudStatus = 'Realtime Sync';
 
-          // Khởi tạo document chung nếu chưa có (dùng transaction để tránh race condition)
           await fsMod.runTransaction(db, async function (tx) {
             var snap = await tx.get(state.docRef);
             if (!snap.exists()) {
@@ -1305,7 +1315,6 @@
               saveState();
               renderAll();
 
-              // Nếu modal kết quả đang mở cho email hiện tại thì cập nhật thông tin payout realtime
               if (state.activeClaimEmail) {
                 var updatedClaim = findClaimByEmail(state.activeClaimEmail);
                 if (updatedClaim && updatedClaim.payout && updatedClaim.payout.method && updatedClaim.payout.account) {
@@ -1348,7 +1357,7 @@
         }
 
         var fsMod = state.fsMod;
-        var result = await fsMod.runTransaction(state.db, async function (tx) {
+        return await fsMod.runTransaction(state.db, async function (tx) {
           var snap = await tx.get(state.docRef);
           var current = snap.exists() ? snap.data() : {
             config: state.config,
@@ -1377,9 +1386,6 @@
 
           return outcome || { ok: true };
         });
-
-        return result;
-      }
       }
 
       function normalizeDob(raw) {
@@ -1424,9 +1430,12 @@
       function syncAllowedEmailsSet() {
         ALLOWED_EMAILS.clear();
         MEMBER_DOB_MAP.clear();
+        MEMBER_NAME_MAP.clear();
 
         DEFAULT_MEMBER_CREDENTIALS.forEach(function (m) {
-          MEMBER_DOB_MAP.set(m.email.toLowerCase(), normalizeDob(m.dob));
+          var key = m.email.toLowerCase();
+          MEMBER_DOB_MAP.set(key, normalizeDob(m.dob));
+          if (m.name) MEMBER_NAME_MAP.set(key, m.name);
         });
 
         var creds = Array.isArray(state.config.credentials) ? state.config.credentials : [];
@@ -1434,6 +1443,7 @@
           var email = String(c.email || '').trim().toLowerCase();
           var dob = normalizeDob(c.dob);
           if (email && dob) MEMBER_DOB_MAP.set(email, dob);
+          if (email && c.name) MEMBER_NAME_MAP.set(email, c.name);
         });
 
         var source = state.config.whitelistEnabled
@@ -1443,6 +1453,13 @@
           var norm = String(email || '').trim().toLowerCase();
           if (norm) ALLOWED_EMAILS.add(norm);
         });
+      }
+
+      function getCsDisplayName(email) {
+        var norm = String(email || '').trim().toLowerCase();
+        if (MEMBER_NAME_MAP.get(norm)) return MEMBER_NAME_MAP.get(norm);
+        var local = norm.split('@')[0] || norm;
+        return local.replace(/\.cs$/i, '');
       }
 
       function isWhitelisted(email) {
@@ -1663,6 +1680,7 @@
         const allAgents = Array.from(agentSet).map(function (email) {
           return {
             email: email,
+            name: getCsDisplayName(email),
             claim: claimMap.get(email) || null
           };
         });
@@ -1675,12 +1693,12 @@
             var tB = Date.parse(b.claim.claimedAt || '') || 0;
             return tB - tA;
           }
-          return 0;
+          return a.name.localeCompare(b.name, 'vi');
         });
 
         if (!allAgents.length) {
           tbody.innerHTML =
-            '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">Chưa có danh sách agent.</td></tr>';
+            '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">Chưa có danh sách CS.</td></tr>';
           return;
         }
 
@@ -1691,7 +1709,7 @@
               return (
                 '<tr>' +
                 '<td>' + (idx + 1) + '</td>' +
-                '<td style="font-family: monospace; font-size: 0.8rem;">' + escapeHtml(entry.email) + '</td>' +
+                '<td style="font-weight: 600;">' + escapeHtml(entry.name) + '</td>' +
                 '<td></td>' +
                 '<td></td>' +
                 '<td></td>' +
@@ -1713,7 +1731,7 @@
             return (
               '<tr>' +
               '<td>' + (idx + 1) + '</td>' +
-              '<td style="font-family: monospace; font-size: 0.8rem;">' + escapeHtml(c.normalizedEmail) + '</td>' +
+              '<td style="font-weight: 600;">' + escapeHtml(entry.name) + '</td>' +
               '<td>#' + c.envelopeNumber + '</td>' +
               '<td><span class="amount-tag">' + formatVND(c.amount) + '</span></td>' +
               '<td>' + methodLabel + '</td>' +
@@ -1739,7 +1757,8 @@
         var bankCode = VIETQR_BANK_CODES[payout.method];
         var account = String(payout.account || '').replace(/\D+/g, '');
         var amount = Math.max(0, Number(claim.amount) || 0);
-        var addInfo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + claim.normalizedEmail.split('@')[0];
+        var csName = getCsDisplayName(claim.normalizedEmail);
+        var addInfo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + csName;
         return (
           'https://img.vietqr.io/image/' +
           encodeURIComponent(bankCode) +
@@ -1760,6 +1779,14 @@
         if (!payout.account) {
           showToast('Chưa có STK / SĐT để mở thông tin chuyển khoản.', 'info');
           return;
+        }
+        var csName = getCsDisplayName(claim.normalizedEmail);
+        var memo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + csName;
+        lastTransferText = csName + ' - ' + payout.method + ' - ' + payout.account + ' - ' + formatVND(claim.amount) + ' - ' + memo;
+
+        if (byId('qr-summary')) {
+          byId('qr-summary').textContent =
+            csName + ' • ' + payout.method + ' • ' + payout.account + ' • ' + formatVND(claim.amount);
         }
         var memo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + claim.normalizedEmail.split('@')[0];
         lastTransferText = payout.method + ' - ' + payout.account + ' - ' + formatVND(claim.amount) + ' - ' + memo;
@@ -1942,6 +1969,14 @@
               amount: Number(targetEnv.amount) || 0
             });
 
+            // Với 10-24 thiết bị cùng lúc, nếu 1 thiết bị đã bốc cho mail khác thì cảnh báo (vẫn cho phép nếu admin reset/đổi người)
+            var sameDeviceClaim = working.claims.find(function (c) {
+              return c.deviceId && c.deviceId === DEVICE_ID && c.normalizedEmail !== normEmail;
+            });
+            if (sameDeviceClaim) {
+              claim.flaggedSameDevice = true;
+            }
+
             targetEnv.claimedByEmail = normEmail;
             targetEnv.claimedAt = claim.claimedAt;
             working.claims.push(claim);
@@ -2002,15 +2037,16 @@
           showToast('Chưa có dữ liệu để xuất CSV.', 'info');
           return;
         }
-        const headers = ['Email', 'Status', 'Envelope', 'Amount_VND', 'Payout_Method', 'Payout_Account', 'Claimed_At'];
+        const headers = ['CS_Name', 'Status', 'Envelope', 'Amount_VND', 'Payout_Method', 'Payout_Account', 'Claimed_At'];
         const rows = emails.map(function (email) {
+          var csName = getCsDisplayName(email);
           var c = claimMap.get(email);
           if (!c) {
-            return [email, 'Chua_nhan', '', '', '', '', ''].join(',');
+            return ['"' + csName.replace(/"/g, '""') + '"', 'Chua_nhan', '', '', '', '', ''].join(',');
           }
           var payout = c.payout || {};
           return [
-            email,
+            '"' + csName.replace(/"/g, '""') + '"',
             'Da_nhan',
             c.envelopeNumber,
             c.amount,
@@ -2220,9 +2256,6 @@
           renderAll();
           showToast('Đã reset lượt chơi và xáo lại 24 bao trên mọi thiết bị.', 'info');
         });
-      }
-      if (byId('btn-admin-reset-pool')) {
-        byId('btn-admin-reset-pool').addEventListener('click', resetClaimsAndPool);
       }
 
       // Bind login & session events
@@ -2555,55 +2588,6 @@
           syncAdminInputs();
           renderAll();
           showToast('Đã reset toàn bộ dữ liệu demo trên mọi thiết bị.', 'info');
-        });
-      }
-
-      if (byId('btn-reset-email')) {
-        byId('btn-reset-email').addEventListener('click', function () {
-          var raw = (byId('admin-reset-email-input').value || '').trim();
-          if (!raw) {
-            showToast('Nhập email cần reset.', 'error');
-            return;
-          }
-          var target = normalizeEmail(raw, true);
-          var claimIdx = state.claims.findIndex(function (c) {
-            return c.normalizedEmail === target || c.rawEmail.toLowerCase() === raw.toLowerCase();
-          });
-          if (claimIdx === -1) {
-            showToast('Không tìm thấy lượt nhận của email này.', 'info');
-            return;
-          }
-          var removed = state.claims.splice(claimIdx, 1)[0];
-          var envItem = state.pool[removed.envelopeNumber - 1];
-          if (envItem) {
-            envItem.claimedByEmail = null;
-            envItem.claimedAt = null;
-          }
-          saveState();
-          renderAll();
-          byId('admin-reset-email-input').value = '';
-          showToast('Đã reset lượt của ' + removed.normalizedEmail + '.', 'success');
-        });
-      }
-
-      if (byId('btn-reset-all-demo')) {
-        byId('btn-reset-all-demo').addEventListener('click', function () {
-          state.claims = [];
-          state.session = null;
-          state.config = {
-            poolConfig: DEFAULT_POOL_CONFIG.map(function (x) { return { amount: x.amount, qty: x.qty }; }),
-            whitelistEnabled: true,
-            whitelist: DEFAULT_ALLOWED_EMAILS.slice(),
-            credentials: DEFAULT_MEMBER_CREDENTIALS.map(function (m) {
-              return { email: m.email.toLowerCase(), dob: m.dob };
-            })
-          };
-          syncAllowedEmailsSet();
-          state.pool = buildPoolFromConfig(state.config.poolConfig);
-          saveState();
-          syncAdminInputs();
-          renderAll();
-          showToast('Đã reset toàn bộ dữ liệu demo & 24 email mặc định.', 'info');
         });
       }
 
