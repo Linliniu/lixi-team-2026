@@ -405,7 +405,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 0.84rem;
-      min-width: 620px;
+      min-width: 680px;
     }
 
     th, td {
@@ -538,7 +538,7 @@
 
     .payout-grid {
       display: grid;
-      grid-template-columns: 150px 1fr;
+      grid-template-columns: 165px 1fr;
       gap: 10px;
       margin-top: 8px;
     }
@@ -547,6 +547,27 @@
       .payout-grid {
         grid-template-columns: 1fr;
       }
+    }
+
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(246, 196, 83, 0.3);
+      text-align: center;
+    }
+
+    .qr-box img {
+      width: 220px;
+      height: 220px;
+      border-radius: 12px;
+      background: #fff;
+      padding: 8px;
+      object-fit: contain;
     }
 
     .section-divider {
@@ -612,6 +633,7 @@
             class="input"
             type="email"
             autocomplete="email"
+            placeholder="Email công ty"
             required
           />
           <input
@@ -697,11 +719,12 @@
               <th>Kênh CK</th>
               <th>STK / SĐT</th>
               <th>Thời gian</th>
+              <th>QR CK</th>
             </tr>
           </thead>
           <tbody id="claims-tbody">
             <tr>
-              <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">
+              <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">
                 Chưa có ai nhận lì xì.
               </td>
             </tr>
@@ -767,6 +790,25 @@
 
       <div style="display: flex; justify-content: center;">
         <button id="btn-result-ok" class="btn hidden" type="button" style="min-width: 160px;">Hoàn tất</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Transfer Modal -->
+  <div id="qr-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="qr-title">Mã QR chuyển khoản lì xì</h3>
+        <button id="btn-close-qr" class="btn" type="button" style="padding: 6px 10px;">Đóng</button>
+      </div>
+      <div class="qr-box">
+        <div id="qr-summary" class="hint" style="margin: 0;"></div>
+        <img id="qr-image" alt="Mã QR VietQR" />
+        <div id="qr-note" class="hint" style="margin: 0; font-family: monospace;"></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;">
+          <button id="btn-copy-transfer" class="btn btn-gold" type="button">Copy nội dung CK</button>
+          <a id="btn-open-qr-link" class="btn" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">Mở ảnh QR</a>
+        </div>
       </div>
     </div>
   </div>
@@ -942,6 +984,18 @@
         'Năm mới rực rỡ!'
       ];
 
+      const VIETQR_BANK_CODES = {
+        'Vietcombank': 'VCB',
+        'Techcombank': 'TCB',
+        'MB Bank': 'MB',
+        'ACB': 'ACB',
+        'VPBank': 'VPB',
+        'TPBank': 'TPB',
+        'BIDV': 'BIDV',
+        'Agribank': 'VBA',
+        'Sacombank': 'STB'
+      };
+
       function byId(id) {
         return document.getElementById(id);
       }
@@ -974,12 +1028,6 @@
           }
         }
         return email;
-      }
-
-      function isWhitelisted(email) {
-        if (!state.config.whitelistEnabled) return true;
-        var norm = String(email || '').trim().toLowerCase();
-        return ALLOWED_EMAILS.has(norm);
       }
 
       function shuffleArray(arr) {
@@ -1102,17 +1150,6 @@
         requestAnimationFrame(tick);
       }
 
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
-          localStorage.setItem(STORAGE_KEYS.POOL, JSON.stringify(state.pool));
-          localStorage.setItem(STORAGE_KEYS.CLAIMS, JSON.stringify(state.claims));
-          localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.session));
-        } catch (err) {
-          console.error('Save error:', err);
-        }
-      }
-
       const ALLOWED_EMAILS = new Set(DEFAULT_ALLOWED_EMAILS.map(function (e) { return e.toLowerCase(); }));
       const MEMBER_DOB_MAP = new Map();
       const state = {
@@ -1131,6 +1168,18 @@
         isPicking: false,
         activeClaimEmail: null
       };
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
+          localStorage.setItem(STORAGE_KEYS.POOL, JSON.stringify(state.pool));
+          localStorage.setItem(STORAGE_KEYS.CLAIMS, JSON.stringify(state.claims));
+          localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.session));
+        } catch (err) {
+          console.error('Save error:', err);
+        }
+      }
+
       function normalizeDob(raw) {
         var cleaned = String(raw || '').trim().replace(/[-.]/g, '/');
         var parts = cleaned.split('/');
@@ -1384,33 +1433,159 @@
 
       function renderClaimsTable() {
         const tbody = document.getElementById('claims-tbody');
-        if (!state.claims.length) {
+        if (!tbody) return;
+
+        const claimMap = new Map();
+        state.claims.forEach(function (c) {
+          var key = String(c.normalizedEmail || '').trim().toLowerCase();
+          if (key) claimMap.set(key, c);
+        });
+
+        const agentSet = new Set();
+        DEFAULT_MEMBER_CREDENTIALS.forEach(function (m) {
+          agentSet.add(String(m.email || '').trim().toLowerCase());
+        });
+        (state.config.credentials || []).forEach(function (c) {
+          var email = String(c.email || '').trim().toLowerCase();
+          if (email) agentSet.add(email);
+        });
+        (state.config.whitelist || []).forEach(function (email) {
+          var norm = String(email || '').trim().toLowerCase();
+          if (norm) agentSet.add(norm);
+        });
+        claimMap.forEach(function (_claim, email) {
+          agentSet.add(email);
+        });
+
+        const allAgents = Array.from(agentSet).map(function (email) {
+          return {
+            email: email,
+            claim: claimMap.get(email) || null
+          };
+        });
+
+        allAgents.sort(function (a, b) {
+          if (a.claim && !b.claim) return -1;
+          if (!a.claim && b.claim) return 1;
+          if (a.claim && b.claim) {
+            var tA = Date.parse(a.claim.claimedAt || '') || 0;
+            var tB = Date.parse(b.claim.claimedAt || '') || 0;
+            return tB - tA;
+          }
+          return 0;
+        });
+
+        if (!allAgents.length) {
           tbody.innerHTML =
-            '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">Chưa có ai nhận lì xì.</td></tr>';
+            '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">Chưa có danh sách agent.</td></tr>';
           return;
         }
 
-        tbody.innerHTML = state.claims
-          .slice()
-          .reverse()
-          .map((c, i) => {
-            const num = state.claims.length - i;
-            const payout = c.payout || {};
-            const methodLabel = payout.method ? escapeHtml(payout.method) : '<span style="opacity:0.6;">Chưa nhập</span>';
-            const accountLabel = payout.account ? escapeHtml(payout.account) : '<span style="opacity:0.6;">—</span>';
+        tbody.innerHTML = allAgents
+          .map(function (entry, idx) {
+            var c = entry.claim;
+            if (!c) {
+              return (
+                '<tr>' +
+                '<td>' + (idx + 1) + '</td>' +
+                '<td style="font-family: monospace; font-size: 0.8rem;">' + escapeHtml(entry.email) + '</td>' +
+                '<td></td>' +
+                '<td></td>' +
+                '<td></td>' +
+                '<td></td>' +
+                '<td></td>' +
+                '<td></td>' +
+                '</tr>'
+              );
+            }
+
+            var payout = c.payout || {};
+            var methodLabel = payout.method ? escapeHtml(payout.method) : '';
+            var accountLabel = payout.account ? escapeHtml(payout.account) : '';
+            var canQr = Boolean(payout.account && VIETQR_BANK_CODES[payout.method]);
+            var qrCell = canQr
+              ? '<button class="btn btn-qr-claim" type="button" data-email="' + escapeHtml(c.normalizedEmail) + '" style="padding: 5px 10px; font-size: 0.78rem;">Mở</button>'
+              : (payout.method === 'MoMo' && payout.account ? '<span class="pill">MoMo</span>' : '');
             return (
               '<tr>' +
-              '<td>' + num + '</td>' +
+              '<td>' + (idx + 1) + '</td>' +
               '<td style="font-family: monospace; font-size: 0.8rem;">' + escapeHtml(c.normalizedEmail) + '</td>' +
               '<td>#' + c.envelopeNumber + '</td>' +
               '<td><span class="amount-tag">' + formatVND(c.amount) + '</span></td>' +
               '<td>' + methodLabel + '</td>' +
               '<td style="font-family: monospace; font-size: 0.8rem;">' + accountLabel + '</td>' +
               '<td>' + escapeHtml(c.claimedAtLabel || '') + '</td>' +
+              '<td>' + qrCell + '</td>' +
               '</tr>'
             );
           })
           .join('');
+
+        Array.from(tbody.querySelectorAll('.btn-qr-claim')).forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var email = btn.getAttribute('data-email');
+            var claim = findClaimByEmail(email);
+            if (claim) openQrModal(claim);
+          });
+        });
+      }
+
+      function buildVietQrUrl(claim) {
+        var payout = claim.payout || {};
+        var bankCode = VIETQR_BANK_CODES[payout.method];
+        var account = String(payout.account || '').replace(/\D+/g, '');
+        var amount = Math.max(0, Number(claim.amount) || 0);
+        var addInfo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + claim.normalizedEmail.split('@')[0];
+        return (
+          'https://img.vietqr.io/image/' +
+          encodeURIComponent(bankCode) +
+          '-' +
+          encodeURIComponent(account) +
+          '-compact2.png?amount=' +
+          encodeURIComponent(amount) +
+          '&addInfo=' +
+          encodeURIComponent(addInfo.slice(0, 45))
+        );
+      }
+
+      var lastTransferText = '';
+
+      function openQrModal(claim) {
+        var payout = claim.payout || {};
+        var bankCode = VIETQR_BANK_CODES[payout.method];
+        if (!bankCode || !payout.account) {
+          showToast('Chỉ hỗ trợ tạo QR VietQR cho tài khoản ngân hàng đã lưu STK.', 'info');
+          return;
+        }
+        var memo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + claim.normalizedEmail.split('@')[0];
+        lastTransferText = payout.method + ' - ' + payout.account + ' - ' + formatVND(claim.amount) + ' - ' + memo;
+
+        if (byId('qr-summary')) {
+          byId('qr-summary').textContent =
+            claim.normalizedEmail + ' • ' + payout.method + ' • ' + payout.account + ' • ' + formatVND(claim.amount);
+        }
+        if (byId('qr-image')) {
+          byId('qr-image').removeAttribute('src');
+          byId('qr-image').alt = 'Đang tạo mã QR VietQR...';
+        }
+        if (byId('qr-note')) byId('qr-note').textContent = 'Nội dung: ' + memo;
+        if (byId('btn-open-qr-link')) byId('btn-open-qr-link').href = '#';
+        if (byId('qr-modal')) byId('qr-modal').classList.add('open');
+
+        // Chỉ gọi VietQR sau khi người dùng bấm "Mở"
+        var url = buildVietQrUrl(claim);
+        requestAnimationFrame(function () {
+          if (byId('qr-image')) {
+            byId('qr-image').alt = 'Mã QR VietQR';
+            byId('qr-image').src = url;
+          }
+          if (byId('btn-open-qr-link')) byId('btn-open-qr-link').href = url;
+        });
+      }
+
+      function closeQrModal() {
+        if (byId('qr-image')) byId('qr-image').removeAttribute('src');
+        if (byId('qr-modal')) byId('qr-modal').classList.remove('open');
       }
 
       function renderAll() {
@@ -1452,7 +1627,6 @@
           }
         }
 
-        // Luôn hiện banner trước; nếu đã lưu TKNH thì mở sẵn form để tiện xem/sửa
         if (payoutForm) {
           if (hasSavedPayout) {
             payoutForm.classList.remove('hidden');
@@ -1465,7 +1639,6 @@
             ? 'Cập nhật thông tin tài khoản ngân hàng / MoMo ↓'
             : 'Nhập thông tin tài khoản ngân hàng / MoMo →';
         }
-        // Chỉ hiện nút Hoàn tất / Đóng sau khi đã lưu thông tin chuyển khoản
         if (btnResultOk) {
           btnResultOk.classList.toggle('hidden', !hasSavedPayout);
         }
@@ -1541,15 +1714,43 @@
       }
 
       function exportClaimsCsv() {
-        if (!state.claims.length) {
+        const claimMap = new Map();
+        state.claims.forEach(function (c) {
+          var key = String(c.normalizedEmail || '').trim().toLowerCase();
+          if (key) claimMap.set(key, c);
+        });
+
+        const agentSet = new Set();
+        DEFAULT_MEMBER_CREDENTIALS.forEach(function (m) {
+          agentSet.add(String(m.email || '').trim().toLowerCase());
+        });
+        (state.config.credentials || []).forEach(function (c) {
+          var email = String(c.email || '').trim().toLowerCase();
+          if (email) agentSet.add(email);
+        });
+        (state.config.whitelist || []).forEach(function (email) {
+          var norm = String(email || '').trim().toLowerCase();
+          if (norm) agentSet.add(norm);
+        });
+        claimMap.forEach(function (_claim, email) {
+          agentSet.add(email);
+        });
+
+        const emails = Array.from(agentSet);
+        if (!emails.length) {
           showToast('Chưa có dữ liệu để xuất CSV.', 'info');
           return;
         }
-        const headers = ['Email', 'Envelope', 'Amount_VND', 'Payout_Method', 'Payout_Account', 'Claimed_At'];
-        const rows = state.claims.map(c => {
+        const headers = ['Email', 'Status', 'Envelope', 'Amount_VND', 'Payout_Method', 'Payout_Account', 'Claimed_At'];
+        const rows = emails.map(function (email) {
+          var c = claimMap.get(email);
+          if (!c) {
+            return [email, 'Chua_nhan', '', '', '', '', ''].join(',');
+          }
           var payout = c.payout || {};
           return [
-            c.normalizedEmail,
+            email,
+            'Da_nhan',
             c.envelopeNumber,
             c.amount,
             '"' + String(payout.method || '').replace(/"/g, '""') + '"',
@@ -1567,7 +1768,7 @@
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        showToast('Đã xuất file CSV.', 'success');
+        showToast('Đã xuất file CSV (đủ danh sách agent).', 'success');
       }
 
       function updatePoolEditorSummary() {
@@ -1736,8 +1937,11 @@
           showToast('Đã lưu pool và tạo lại 24 bao.', 'success');
         });
       }
+      if (byId('btn-admin-reset-pool')) {
+        byId('btn-admin-reset-pool').addEventListener('click', resetClaimsAndPool);
+      }
 
-      // Bind events safely
+      // Bind login & session events
       var emailInputEl = byId('email-input');
       if (emailInputEl) {
         emailInputEl.addEventListener('input', function () {
@@ -1747,7 +1951,6 @@
       var dobInputEl = byId('dob-input');
       if (dobInputEl) {
         dobInputEl.addEventListener('input', function () {
-          // Tự động thêm dấu '/' theo định dạng DD/MM/YYYY khi người dùng gõ số
           var digits = this.value.replace(/\D/g, '').slice(0, 8);
           var formatted = digits;
           if (digits.length > 4) {
@@ -1818,24 +2021,38 @@
 
       if (byId('btn-view-my-claim')) {
         byId('btn-view-my-claim').addEventListener('click', function () {
-          if (!state.session) return;
+          if (!state.session || !state.session.normalizedEmail) return;
           var existing = findClaimByEmail(state.session.normalizedEmail);
-          if (existing) openResultModal(existing);
-        });
-      }
-
-      if (byId('btn-demo-reset')) byId('btn-demo-reset').addEventListener('click', resetClaimsAndPool);
-      if (byId('btn-admin-reset-pool')) {
-        byId('btn-admin-reset-pool').addEventListener('click', function () {
-          if (!state.adminUnlocked) {
-            showToast('Vui lòng mở khóa Admin bằng mã PIN.', 'error');
-            return;
+          if (existing) {
+            openResultModal(existing);
+          } else {
+            showToast('Bạn chưa bốc bao lì xì nào.', 'info');
           }
-          resetClaimsAndPool();
         });
       }
-      if (byId('btn-export-csv')) byId('btn-export-csv').addEventListener('click', exportClaimsCsv);
 
+      if (byId('btn-export-csv')) {
+        byId('btn-export-csv').addEventListener('click', exportClaimsCsv);
+      }
+
+      if (byId('btn-close-qr')) byId('btn-close-qr').addEventListener('click', closeQrModal);
+      if (byId('qr-modal')) {
+        byId('qr-modal').addEventListener('click', function (e) {
+          if (e.target && e.target.id === 'qr-modal') closeQrModal();
+        });
+      }
+      if (byId('btn-copy-transfer')) {
+        byId('btn-copy-transfer').addEventListener('click', function () {
+          if (!lastTransferText) return;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(lastTransferText).then(function () {
+              showToast('Đã copy thông tin chuyển khoản.', 'success');
+            }).catch(function () {
+              showToast('Không thể copy tự động.', 'info');
+            });
+          }
+        });
+      }
       if (byId('btn-close-result')) byId('btn-close-result').addEventListener('click', closeResultModal);
       if (byId('btn-go-payout')) {
         byId('btn-go-payout').addEventListener('click', function () {
