@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hai Loc Dau Xuan - Team CS</title>
+  <title>Hái Lộc Đầu Xuân - Team CS</title>
   <style>
     :root {
       --bg: #fdf7ec;
@@ -65,56 +65,56 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>Hai Loc Dau Xuan - 24 CS</h1>
-        <div class="sub" id="statusText">Dang ket noi Google Sheets...</div>
+        <h1>Hái Lộc Đầu Xuân - 24 CS</h1>
+        <div class="sub" id="statusText">Đang kết nối Google Sheets...</div>
       </div>
       <div class="row">
         <select id="csSelect"></select>
-        <button class="ghost" id="btnSync">Dong bo</button>
-        <button class="gold" id="btnAdminToggle">Admin</button>
+        <button class="ghost" id="btnSync">Đồng bộ</button>
+        <button class="gold" id="btnAdminToggle">Quản trị</button>
       </div>
     </header>
 
     <section class="card" id="myResultCard">
       <div class="row" style="justify-content: space-between;">
         <div>
-          <strong>CS dang chon:</strong> <span id="currentCsName">-</span>
-          <span class="status" id="myClaimInfo">Chua boc bao</span>
+          <strong>CS đang chọn:</strong> <span id="currentCsName">-</span>
+          <span class="status" id="myClaimInfo">Chưa bốc bao</span>
         </div>
       </div>
       <form class="row" id="payoutForm" style="margin-top: 12px;">
-        <input id="bankName" placeholder="Ngan hang (VD: VCB)" required />
-        <input id="accountNumber" placeholder="So tai khoan" required />
-        <input id="accountHolder" placeholder="Ten chu tai khoan" required />
-        <button type="submit">Luu STK</button>
+        <input id="bankName" placeholder="Ngân hàng (VD: Vietcombank)" required />
+        <input id="accountNumber" placeholder="Số tài khoản" required />
+        <input id="accountHolder" placeholder="Tên chủ tài khoản" required />
+        <button type="submit">Lưu STK</button>
       </form>
     </section>
 
     <section class="card">
       <div class="row" style="justify-content: space-between;">
-        <strong>24 Bao Li Xi</strong>
-        <span class="status" id="poolInfo">Con lai: 24 bao</span>
+        <strong>24 Bao Lì Xì</strong>
+        <span class="status" id="poolInfo">Còn lại: 24 bao</span>
       </div>
       <div class="grid" id="lixiGrid"></div>
     </section>
 
     <section class="card hidden" id="adminPanel">
       <div class="row" style="justify-content: space-between;">
-        <strong>Quan tri Admin</strong>
+        <strong>Quản trị viên</strong>
         <div class="row">
-          <button class="ghost" id="btnTestConn">Test ket noi Sheet</button>
-          <button class="gold" id="btnResetAll">Reset sach du lieu</button>
+          <button class="ghost" id="btnTestConn">Kiểm tra kết nối Sheet</button>
+          <button class="gold" id="btnResetAll">Đặt lại toàn bộ dữ liệu</button>
         </div>
       </div>
       <table>
         <thead>
           <tr>
-            <th>Ten CS</th>
+            <th>Tên CS</th>
             <th>Bao</th>
-            <th>Gia tri</th>
-            <th>Ngan hang</th>
+            <th>Giá trị</th>
+            <th>Ngân hàng</th>
             <th>STK</th>
-            <th>Chu TK</th>
+            <th>Chủ TK</th>
           </tr>
         </thead>
         <tbody id="adminTableBody"></tbody>
@@ -124,6 +124,7 @@
 
   <script>
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9yvJbCk_m8_dM2tBRTfkl5usexTkggtSmgo2udTAEW-ScgKQt1_c2I_jcTOoU1zEiEw/exec';
+    const ADMIN_PIN = '4543@';
     const FALLBACK_CS = Array.from({ length: 24 }, (_, i) => ({
       email: `cs${i + 1}@team.local`,
       name: `CS ${i + 1}`
@@ -133,12 +134,12 @@
     let currentEmail = localStorage.getItem('lixi_current_email') || '';
     let busy = false;
 
-    const fmtVnd = (n) => Number(n || 0).toLocaleString('vi-VN') + 'd';
+    const fmtVnd = (n) => Number(n || 0).toLocaleString('vi-VN') + 'đ';
 
     async function apiGet() {
       const res = await fetch(`${APPS_SCRIPT_URL}?action=state&_=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
-      if (!data.ok) throw new Error(data.error || 'GET failed');
+      if (!data.ok) throw new Error(data.error || 'Không tải được dữ liệu');
       return data.state;
     }
 
@@ -149,7 +150,7 @@
         body: JSON.stringify(payload)
       });
       const data = await res.json();
-      if (!data.ok) throw new Error(data.error || 'POST failed');
+      if (!data.ok) throw new Error(data.error || 'Không cập nhật được dữ liệu');
       return data.state;
     }
 
@@ -172,8 +173,8 @@
       const claims = state.claims || {};
       const myClaim = claims[currentEmail];
       document.getElementById('myClaimInfo').textContent = myClaim
-        ? `Da boc bao #${myClaim.boxIndex} - ${fmtVnd(myClaim.amount)}`
-        : 'Chua boc bao';
+        ? `Đã bốc bao #${myClaim.boxIndex} - ${fmtVnd(myClaim.amount)}`
+        : 'Chưa bốc bao';
 
       document.getElementById('bankName').value = (myClaim && myClaim.bankName) || '';
       document.getElementById('accountNumber').value = (myClaim && myClaim.accountNumber) || '';
@@ -192,13 +193,13 @@
         btn.disabled = Boolean(c) || Boolean(myClaim) || busy;
         btn.innerHTML = c
           ? `<div>#${i}</div><div style="font-size:12px">${c.name}</div><div>${fmtVnd(c.amount)}</div>`
-          : `<div>#${i}</div><div style="font-size:12px;opacity:.9">Hai loc</div>`;
+          : `<div>#${i}</div><div style="font-size:12px;opacity:.9">Hái lộc</div>`;
         btn.addEventListener('click', () => handleClaim(i, btn));
         grid.appendChild(btn);
       }
 
       const poolCount = Array.isArray(state.pool) ? state.pool.length : Math.max(0, 24 - Object.keys(claims).length);
-      document.getElementById('poolInfo').textContent = `Da boc: ${Object.keys(claims).length}/24 - Con lai: ${poolCount}`;
+      document.getElementById('poolInfo').textContent = `Đã bốc: ${Object.keys(claims).length}/24 - Còn lại: ${poolCount}`;
 
       const tbody = document.getElementById('adminTableBody');
       tbody.innerHTML = csList.map(c => {
@@ -214,7 +215,7 @@
       }).join('');
 
       document.getElementById('statusText').textContent =
-        `Dong bo luc: ${state.updatedAt ? new Date(state.updatedAt).toLocaleTimeString('vi-VN') : 'san sang'}`;
+        `Đồng bộ lúc: ${state.updatedAt ? new Date(state.updatedAt).toLocaleTimeString('vi-VN') : 'sẵn sàng'}`;
     }
 
     async function handleClaim(boxIndex, btn) {
@@ -228,7 +229,7 @@
         state = await apiPost({ action: 'claim', email: cs.email, name: cs.name, boxIndex });
         renderAll();
       } catch (err) {
-        alert('Loi boc bao: ' + err.message);
+        alert('Lỗi bốc bao: ' + err.message);
       } finally {
         busy = false;
         renderAll();
@@ -253,9 +254,9 @@
           accountHolder: document.getElementById('accountHolder').value.trim()
         });
         renderAll();
-        alert('Da luu STK len Sheet.');
+        alert('Đã lưu STK lên Google Sheet.');
       } catch (err) {
-        alert('Loi luu STK: ' + err.message);
+        alert('Lỗi lưu STK: ' + err.message);
       } finally {
         busy = false;
       }
@@ -266,7 +267,7 @@
         state = await apiGet();
         renderAll();
       } catch (err) {
-        alert('Loi dong bo: ' + err.message);
+        alert('Lỗi đồng bộ: ' + err.message);
       }
     });
 
@@ -278,21 +279,27 @@
       try {
         state = await apiGet();
         renderAll();
-        alert(`Ket noi OK - CS: ${(state.csList || []).length}, Da boc: ${Object.keys(state.claims || {}).length}`);
+        alert(`Kết nối OK - CS: ${(state.csList || []).length}, Đã bốc: ${Object.keys(state.claims || {}).length}`);
       } catch (err) {
-        alert('Ket noi that bai: ' + err.message);
+        alert('Kết nối thất bại: ' + err.message);
       }
     });
 
     document.getElementById('btnResetAll').addEventListener('click', async () => {
-      if (!confirm('Reset sach toan bo du lieu boc bao va STK tren Sheet?')) return;
+      const pin = prompt('Nhập mã PIN quản trị để đặt lại toàn bộ dữ liệu:');
+      if (pin === null) return;
+      if (pin.trim() !== ADMIN_PIN) {
+        alert('Mã PIN không chính xác.');
+        return;
+      }
+      if (!confirm('Đặt lại toàn bộ dữ liệu bốc bao và STK trên Google Sheet?')) return;
       busy = true;
       try {
         state = await apiPost({ action: 'reset', reset: true });
         renderAll();
-        alert('Da reset sach du lieu.');
+        alert('Đã đặt lại toàn bộ dữ liệu.');
       } catch (err) {
-        alert('Loi reset: ' + err.message);
+        alert('Lỗi đặt lại dữ liệu: ' + err.message);
       } finally {
         busy = false;
       }
@@ -304,7 +311,7 @@
         state = await apiGet();
         renderAll();
       } catch (err) {
-        document.getElementById('statusText').textContent = 'Chua ket noi duoc Sheet: ' + err.message;
+        document.getElementById('statusText').textContent = 'Chưa kết nối được Sheet: ' + err.message;
       }
       setInterval(async () => {
         if (document.hidden || busy) return;
