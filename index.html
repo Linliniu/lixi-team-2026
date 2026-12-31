@@ -927,7 +927,7 @@
         sheetName: 'Lixi2026',
         gid: '568285371',
         // Web App URL của Google Apps Script để 10-24 thiết bị đọc/ghi chung Sheet Lixi2026
-        appsScriptWebAppUrl: 'https://script.google.com/macros/s/AKfycbzD8qmNSVgB5NnJ3Vc-56AbjUE5GOGMfZtUFp8-VHJrlCGS-17y7-s9WolK3uGzapPvIQ/exec'
+        appsScriptWebAppUrl: 'https://script.google.com/macros/s/AKfycby9yvJbCk_m8_dM2tBRTfkl5usexTkggtSmgo2udTAEW-ScgKQt1_c2I_jcTOoU1zEiEw/exec'
       };
 
       // Nếu host trên GitHub Pages (không có biến môi trường __firebase_config), điền config Firebase vào đây để đồng bộ 10-24+ thiết bị.
@@ -1520,29 +1520,32 @@
 
       async function writeCloudSnapshot(mutateFn, antiCheatOptions) {
         if (hasSheetsSync()) {
+          var opts = antiCheatOptions || {};
           var url = GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl.trim();
           var latestState = {
             config: state.config,
             pool: state.pool,
             claims: state.claims
           };
-          try {
-            var getSep = url.indexOf('?') === -1 ? '?' : '&';
-            var getRes = await fetch(
-              url + getSep + 'action=state&spreadsheetId=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.spreadsheetId) + '&sheetName=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.sheetName) + '&_t=' + Date.now(),
-              { method: 'GET', cache: 'no-store' }
-            );
-            if (getRes.ok) {
-              var getJson = await getRes.json();
-              if (getJson && getJson.ok && getJson.state) {
-                latestState = {
-                  config: getJson.state.config || state.config,
-                  pool: Array.isArray(getJson.state.pool) ? getJson.state.pool.slice() : state.pool.slice(),
-                  claims: Array.isArray(getJson.state.claims) ? getJson.state.claims.slice() : state.claims.slice()
-                };
+          if (!opts.skipPull) {
+            try {
+              var getSep = url.indexOf('?') === -1 ? '?' : '&';
+              var getRes = await fetch(
+                url + getSep + 'action=state&spreadsheetId=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.spreadsheetId) + '&sheetName=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.sheetName) + '&_t=' + Date.now(),
+                { method: 'GET', cache: 'no-store' }
+              );
+              if (getRes.ok) {
+                var getJson = await getRes.json();
+                if (getJson && getJson.ok && getJson.state) {
+                  latestState = {
+                    config: getJson.state.config || state.config,
+                    pool: Array.isArray(getJson.state.pool) ? getJson.state.pool.slice() : state.pool.slice(),
+                    claims: Array.isArray(getJson.state.claims) ? getJson.state.claims.slice() : state.claims.slice()
+                  };
+                }
               }
-            }
-          } catch (_e) {}
+            } catch (_e) {}
+          }
 
           var working = {
             config: latestState.config,
@@ -1550,7 +1553,7 @@
             claims: Array.isArray(latestState.claims) ? latestState.claims.slice() : state.claims.slice()
           };
 
-          var outcome = mutateFn(working, antiCheatOptions || {});
+          var outcome = mutateFn(working, opts);
           if (outcome && outcome.error) {
             applyRemoteSnapshot(working);
             return outcome;
@@ -1561,6 +1564,7 @@
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({
               action: 'commit',
+              reset: Boolean(opts.reset),
               spreadsheetId: GOOGLE_SHEET_CONFIG.spreadsheetId,
               sheetName: GOOGLE_SHEET_CONFIG.sheetName,
               state: {
@@ -2474,7 +2478,7 @@
             state.claims = working.claims;
             state.pool = working.pool;
             return { ok: true };
-          });
+          }, { reset: true, skipPull: true });
 
           saveState();
           renderAll();
@@ -2491,7 +2495,7 @@
             state.claims = working.claims;
             state.pool = working.pool;
             return { ok: true };
-          });
+          }, { reset: true, skipPull: true });
           saveState();
           renderAll();
           showToast('Đã reset lượt chơi và xáo lại 24 bao trên mọi thiết bị.', 'info');
@@ -2789,7 +2793,7 @@
             state.pool = working.pool;
             state.claims = working.claims;
             return { ok: true, removed: removed };
-          });
+          }, { reset: true });
 
           if (outcome && outcome.error === 'NOT_FOUND') {
             showToast('Không tìm thấy lượt nhận của email này.', 'info');
@@ -2822,7 +2826,7 @@
             state.config = nextConfig;
             state.pool = nextPool;
             return { ok: true };
-          });
+          }, { reset: true, skipPull: true });
           state.session = null;
           syncAllowedEmailsSet();
           saveState();
