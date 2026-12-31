@@ -1,2854 +1,319 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lì Xì Team - Lunar New Year Lucky Draw</title>
+  <title>Hai Loc Dau Xuan - Team CS</title>
   <style>
     :root {
-      --bg-dark: #1a0507;
-      --bg-mid: #3a090e;
-      --crimson: #8f141c;
-      --crimson-bright: #c81e2b;
-      --gold: #f6c453;
-      --gold-light: #ffe7a3;
-      --cream: #fff7e6;
-      --panel: rgba(34, 7, 10, 0.88);
-      --panel-border: rgba(246, 196, 83, 0.34);
-      --text-muted: rgba(255, 231, 163, 0.8);
+      --bg: #fdf7ec;
+      --card: #fffdf9;
+      --ink: #3a1612;
+      --muted: #7a4c42;
+      --red: #c92a2a;
+      --red-dark: #991b1b;
+      --gold: #d4a017;
+      --border: #edd8b4;
     }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html, body {
+    * { box-sizing: border-box; }
+    body {
       margin: 0;
-      padding: 0;
-      min-height: 100vh;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: var(--cream);
-      background:
-        radial-gradient(circle at 15% 10%, rgba(200, 30, 43, 0.35), transparent 45%),
-        radial-gradient(circle at 85% 15%, rgba(246, 196, 83, 0.16), transparent 40%),
-        linear-gradient(160deg, var(--bg-dark) 0%, var(--bg-mid) 52%, #140305 100%);
-      overflow-x: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #fffaf0 0%, var(--bg) 100%);
+      color: var(--ink);
     }
-
-    #confetti-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      z-index: 90;
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px 20px;
     }
-
-    .container {
-      width: 100%;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 20px 16px 64px;
-      position: relative;
-      z-index: 2;
+    h1 { margin: 0; font-size: 22px; color: var(--red-dark); }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, select, button {
+      border-radius: 10px; border: 1px solid var(--border); padding: 9px 12px; font-size: 14px;
     }
-
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--panel-border);
-      border-radius: 20px;
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+    button {
+      cursor: pointer; background: var(--red); color: #fff; border-color: var(--red); font-weight: 600;
     }
-
-    .header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 18px 22px;
-      margin-bottom: 18px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .brand-badge {
-      width: 48px;
-      height: 48px;
-      border-radius: 14px;
-      display: grid;
-      place-items: center;
-      font-size: 24px;
-      background: linear-gradient(145deg, var(--crimson-bright), var(--crimson));
-      border: 1.5px solid var(--gold);
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-size: clamp(1.15rem, 2.6vw, 1.55rem);
-      color: var(--gold-light);
-    }
-
-    .brand p {
-      margin: 2px 0 0;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      border: 1px solid rgba(246, 196, 83, 0.35);
-      background: rgba(0, 0, 0, 0.35);
-      color: var(--gold-light);
-    }
-
-    .pill.ok {
-      border-color: rgba(34, 197, 94, 0.5);
-      background: rgba(34, 197, 94, 0.16);
-      color: #bbf7d0;
-    }
-
-    .pill.warn {
-      border-color: rgba(245, 158, 11, 0.6);
-      background: rgba(245, 158, 11, 0.16);
-      color: #fde68a;
-    }
-
-    .btn {
-      border: 1px solid rgba(246, 196, 83, 0.42);
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--cream);
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
-    }
-
-    .btn:hover:not(:disabled) {
-      transform: translateY(-1px);
-      background: rgba(255, 255, 255, 0.16);
-      border-color: var(--gold);
-    }
-
-    .btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .btn-gold {
-      background: linear-gradient(135deg, #f6c453, #d99b1e);
-      color: #2b0609;
-      border-color: var(--gold-light);
-      font-weight: 700;
-    }
-
-    .btn-danger {
-      background: rgba(239, 68, 68, 0.18);
-      border-color: rgba(239, 68, 68, 0.55);
-      color: #fecaca;
-    }
-
-    .top-grid {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 16px;
-      margin-bottom: 18px;
-    }
-
-    @media (max-width: 860px) {
-      .top-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
+    button.gold { background: var(--gold); border-color: var(--gold); color: #2b1700; }
+    button.ghost { background: #fff; color: var(--ink); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
     .card {
-      padding: 20px;
+      margin-top: 16px; background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px;
     }
-
-    .card h2 {
-      margin: 0 0 6px;
-      font-size: 1.05rem;
-      color: var(--gold-light);
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin-top: 14px;
     }
-
-    .hint {
-      margin: 0 0 14px;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      line-height: 1.45;
+    .lixi {
+      aspect-ratio: 3/4; border-radius: 14px; border: 2px solid var(--gold);
+      background: linear-gradient(160deg, #e03131 0%, #a61e1e 100%);
+      color: #fff8db; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      font-weight: 700; cursor: pointer; transition: transform .2s ease;
     }
-
-    .login-row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .input, textarea, select {
-      width: 100%;
-      padding: 11px 13px;
-      border-radius: 12px;
-      border: 1px solid rgba(246, 196, 83, 0.35);
-      background: rgba(0, 0, 0, 0.45);
-      color: var(--cream);
-      font-size: 0.9rem;
-      outline: none;
-    }
-
-    .input:focus, textarea:focus, select:focus {
-      border-color: var(--gold);
-      box-shadow: 0 0 0 3px rgba(246, 196, 83, 0.16);
-    }
-
-    .login-row .input {
-      flex: 1 1 240px;
-    }
-
-    .field-error {
-      margin-top: 8px;
-      padding: 8px 12px;
-      border-radius: 10px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: #fecaca;
-      background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.5);
-    }
-
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      cursor: pointer;
-    }
-
-    .session-banner {
-      margin-top: 12px;
-      padding: 11px 14px;
-      border-radius: 12px;
-      border: 1px solid rgba(246, 196, 83, 0.42);
-      background: rgba(246, 196, 83, 0.12);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.84rem;
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    .stat-box {
-      padding: 14px;
-      border-radius: 14px;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(246, 196, 83, 0.22);
-    }
-
-    .stat-label {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-    }
-
-    .stat-value {
-      margin-top: 4px;
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--gold-light);
-    }
-
-    .arena {
-      padding: 20px;
-      margin-bottom: 18px;
-    }
-
-    .arena-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .envelopes-grid {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 12px;
-    }
-
-    @media (max-width: 980px) {
-      .envelopes-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 560px) {
-      .envelopes-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-      }
-    }
-
-    .envelope {
-      position: relative;
-      border: 1.5px solid rgba(246, 196, 83, 0.58);
-      border-radius: 16px;
-      padding: 16px 10px;
-      min-height: 124px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-      color: var(--gold-light);
-      background: linear-gradient(170deg, #dc2626 0%, #991b1b 58%, #6b0f14 100%);
-      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 247, 230, 0.35);
-      transition: transform 0.18s ease, box-shadow 0.2s ease, opacity 0.2s ease;
-      user-select: none;
-    }
-
-    .envelope::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 28px;
-      border-bottom: 1.5px solid rgba(246, 196, 83, 0.45);
-      border-radius: 16px 16px 50% 50%;
-      background: rgba(0, 0, 0, 0.16);
-    }
-
-    .envelope:hover:not(:disabled) {
-      transform: translateY(-4px) scale(1.02);
-      box-shadow: 0 16px 28px rgba(246, 196, 83, 0.24);
-    }
-
-    .envelope:disabled {
-      cursor: default;
-    }
-
-    .envelope.claimed {
-      opacity: 0.52;
-      filter: grayscale(0.4);
-      border-style: dashed;
-    }
-
-    .envelope.shaking {
-      animation: shake 0.55s ease-in-out infinite;
-    }
-
-    @keyframes shake {
-      0%, 100% { transform: rotate(0deg) scale(1.04); }
-      20% { transform: rotate(-6deg) scale(1.06); }
-      40% { transform: rotate(6deg) scale(1.06); }
-      60% { transform: rotate(-5deg) scale(1.05); }
-      80% { transform: rotate(5deg) scale(1.05); }
-    }
-
-    .env-seal {
-      width: 36px;
-      height: 36px;
-      border-radius: 999px;
-      display: grid;
-      place-items: center;
-      font-size: 1rem;
-      background: rgba(246, 196, 83, 0.2);
-      border: 1px solid rgba(246, 196, 83, 0.65);
-      z-index: 1;
-    }
-
-    .env-num {
-      font-weight: 800;
-      font-size: 0.95rem;
-      z-index: 1;
-    }
-
-    .env-sub {
-      font-size: 0.72rem;
-      color: var(--cream);
-      opacity: 0.9;
-      z-index: 1;
-    }
-
-    .table-wrap {
-      width: 100%;
-      overflow-x: auto;
-      border-radius: 14px;
-      border: 1px solid rgba(246, 196, 83, 0.25);
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.84rem;
-      min-width: 680px;
-    }
-
-    th, td {
-      padding: 11px 13px;
-      text-align: left;
-      border-bottom: 1px solid rgba(246, 196, 83, 0.14);
-    }
-
-    th {
-      background: rgba(0, 0, 0, 0.45);
-      color: var(--gold-light);
-      font-weight: 700;
-    }
-
-    tr:last-child td {
-      border-bottom: none;
-    }
-
-    .amount-tag {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-weight: 700;
-      background: rgba(246, 196, 83, 0.18);
-      color: var(--gold-light);
-      border: 1px solid rgba(246, 196, 83, 0.4);
-    }
-
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.74);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 70;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal {
-      width: 100%;
-      max-width: 580px;
-      max-height: 90vh;
-      overflow-y: auto;
-      padding: 22px;
-      border-radius: 20px;
-      background: #240609;
-      border: 1.5px solid rgba(246, 196, 83, 0.5);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .modal-head h3 {
-      margin: 0;
-      color: var(--gold-light);
-      font-size: 1.15rem;
-    }
-
-    .result-amount {
-      text-align: center;
-      font-size: clamp(2rem, 6vw, 2.9rem);
-      font-weight: 900;
-      color: var(--gold-light);
-      margin: 10px 0 6px;
-    }
-
-    .result-banner {
-      padding: 16px;
-      border-radius: 16px;
-      background: linear-gradient(155deg, rgba(200, 30, 43, 0.35), rgba(246, 196, 83, 0.14));
-      border: 1.5px solid rgba(246, 196, 83, 0.55);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
-      text-align: center;
-      margin-bottom: 14px;
-    }
-
-    .result-banner-label {
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--gold-light);
-      opacity: 0.9;
-      margin-bottom: 4px;
-    }
-
-    .result-wish {
-      text-align: center;
-      padding: 12px 14px;
-      border-radius: 12px;
-      background: rgba(0, 0, 0, 0.28);
-      border: 1px solid rgba(246, 196, 83, 0.3);
-      font-size: 0.96rem;
-      font-weight: 600;
-      color: var(--cream);
-      line-height: 1.5;
-      margin-bottom: 14px;
-    }
-
-    .pool-rows {
-      display: grid;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .pool-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr auto;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .payout-box {
-      padding: 14px;
-      border-radius: 14px;
-      background: rgba(0, 0, 0, 0.32);
-      border: 1px solid rgba(246, 196, 83, 0.28);
-      margin-bottom: 14px;
-    }
-
-    .payout-grid {
-      display: grid;
-      grid-template-columns: 165px 1fr;
-      gap: 10px;
-      margin-top: 8px;
-    }
-
-    @media (max-width: 520px) {
-      .payout-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .qr-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      padding: 14px;
-      border-radius: 14px;
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(246, 196, 83, 0.3);
-      text-align: center;
-    }
-
-    .qr-box img {
-      width: 220px;
-      height: 220px;
-      border-radius: 12px;
-      background: #fff;
-      padding: 8px;
-      object-fit: contain;
-    }
-
-    .section-divider {
-      border: none;
-      border-top: 1px solid rgba(246, 196, 83, 0.2);
-      margin: 18px 0;
-    }
-
-    #toast-container {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      z-index: 100;
-      max-width: 360px;
-    }
-
-    .toast {
-      padding: 12px 14px;
-      border-radius: 12px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #fff;
-      background: #2b0d10;
-      border: 1px solid rgba(246, 196, 83, 0.45);
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
-    }
-
-    .toast.success { border-color: rgba(34, 197, 94, 0.7); background: #0f2c1a; }
-    .toast.error { border-color: rgba(239, 68, 68, 0.75); background: #371014; }
-    .toast.info { border-color: rgba(246, 196, 83, 0.75); }
-
-    .hidden { display: none !important; }
+    .lixi:hover:not(.opened) { transform: translateY(-3px); }
+    .lixi.opened { background: #fff3d6; color: var(--red-dark); cursor: default; }
+    .lixi.picking { transform: scale(0.95); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; }
+    .status { font-size: 13px; color: var(--muted); }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <canvas id="confetti-canvas"></canvas>
-
-  <div class="container">
-    <header class="panel header">
-      <div class="brand">
-        <div class="brand-badge" aria-hidden="true">🧧</div>
-        <div>
-          <h1>Lì Xì Team 2026</h1>
-          <p>Hái lộc đầu năm • 24 bao • Mỗi email 1 lượt duy nhất</p>
-        </div>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Hai Loc Dau Xuan - 24 CS</h1>
+        <div class="sub" id="statusText">Dang ket noi Google Sheets...</div>
       </div>
-      <div class="header-actions">
-        <span id="whitelist-pill" class="pill ok">Whitelist: 24 mail</span>
-        <span id="sync-status-pill" class="pill warn" title="Trạng thái đồng bộ dữ liệu đa thiết bị">Sync: Local only</span>
-        <button id="btn-open-admin" class="btn" type="button">Admin</button>
+      <div class="row">
+        <select id="csSelect"></select>
+        <button class="ghost" id="btnSync">Dong bo</button>
+        <button class="gold" id="btnAdminToggle">Admin</button>
       </div>
     </header>
 
-    <div id="sync-notice" class="panel card" style="padding: 12px 18px; margin-bottom: 18px;">
-      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
-        <p id="sync-notice-text" class="hint" style="margin: 0;">
-          <strong>Lưu ý đồng bộ 10–24 thiết bị:</strong> Đang cấu hình đồng bộ qua Google Apps Script &amp; Sheet <strong>Lixi2026</strong>.
-          Nếu mở ẩn danh/máy khác vẫn thấy trống, hãy kiểm tra Web App đã bật <strong>Who has access: Anyone</strong> (và không bị chặn đăng nhập Workspace).
-        </p>
-        <button id="btn-test-sync" class="btn" type="button" style="padding: 6px 12px; font-size: 0.78rem;">
-          Test kết nối Sheet
-        </button>
-      </div>
-    </div>
-
-    <section class="top-grid">
-      <div class="panel card">
-        <h2>1. Đăng nhập bằng Email + ngày tháng năm sinh</h2>
-        <p id="domain-hint" class="hint">Chỉ cho phép email hợp lệ trong danh sách.</p>
-        <form id="login-form" class="login-row">
-          <input
-            id="email-input"
-            class="input"
-            type="email"
-            autocomplete="email"
-            placeholder="Email công ty"
-            required
-          />
-          <input
-            id="dob-input"
-            class="input"
-            type="text"
-            inputmode="numeric"
-            maxlength="10"
-            placeholder="DD/MM/YYYY"
-            aria-label="Ngày tháng năm sinh (DD/MM/YYYY)"
-            required
-            style="flex: 0 1 165px;"
-          />
-          <button id="btn-login" class="btn btn-gold" type="submit">Vào bốc lì xì</button>
-        </form>
-        <div id="login-error" class="field-error hidden" role="alert"></div>
-
-        <div id="session-banner" class="session-banner hidden">
-          <div>
-            Đã đăng nhập: <strong id="session-email"></strong>
-            <span id="session-status" class="pill" style="margin-left: 6px;"></span>
-          </div>
-          <div style="display: flex; gap: 6px;">
-            <button id="btn-view-my-claim" class="btn hidden" type="button" style="padding: 6px 10px; font-size: 0.78rem;">Xem lì xì của tôi</button>
-            <button id="btn-logout" class="btn" type="button" style="padding: 6px 10px; font-size: 0.78rem;">Đổi mail</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="panel card">
-        <h2>Tổng quan quỹ (24 bao)</h2>
-        <p class="hint">Tự động đồng bộ theo cấu hình Pool hiện tại.</p>
-        <div class="stats-grid">
-          <div class="stat-box">
-            <div class="stat-label">Đã nhận</div>
-            <div id="stat-claimed" class="stat-value">0 / 24</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Còn lại</div>
-            <div id="stat-remaining" class="stat-value">24</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Đã phát</div>
-            <div id="stat-distributed" class="stat-value">0đ</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Tổng quỹ</div>
-            <div id="stat-total" class="stat-value">1.870.345đ</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="envelope-arena" class="panel arena">
-      <div class="arena-head">
+    <section class="card" id="myResultCard">
+      <div class="row" style="justify-content: space-between;">
         <div>
-          <h2 style="margin: 0; color: var(--gold-light); font-size: 1.1rem;">2. Chọn 1 bao lì xì may mắn</h2>
-          <p id="arena-subtitle" class="hint" style="margin: 3px 0 0;">Đăng nhập email hợp lệ ở trên để mở bao.</p>
-        </div>
-        <span id="pool-validation-note" class="pill">Pool: 24 bao</span>
-      </div>
-      <div id="envelopes-grid" class="envelopes-grid"></div>
-    </section>
-
-    <section class="panel card">
-      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;">
-        <div>
-          <h2 style="margin: 0;">Lịch sử nhận lì xì</h2>
-          <p class="hint" style="margin: 2px 0 0;">Ghi nhận email đăng nhập, bao đã chọn, mệnh giá và thời gian.</p>
-        </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button id="btn-export-csv" class="btn btn-gold" type="button">Xuất CSV</button>
+          <strong>CS dang chon:</strong> <span id="currentCsName">-</span>
+          <span class="status" id="myClaimInfo">Chua boc bao</span>
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Email</th>
-              <th>Bao #</th>
-              <th>Mệnh giá</th>
-              <th>Kênh CK</th>
-              <th>STK / SĐT</th>
-              <th>Thời gian</th>
-              <th>QR CK</th>
-            </tr>
-          </thead>
-          <tbody id="claims-tbody">
-            <tr>
-              <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">
-                Chưa có ai nhận lì xì.
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </div>
-
-  <!-- Result Modal -->
-  <div id="result-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="result-title">
-    <div class="modal">
-      <div class="modal-head">
-        <h3 id="result-title">Chúc mừng bạn đã hái lộc!</h3>
-        <button id="btn-close-result" class="btn hidden" type="button" style="padding: 6px 10px;">Đóng</button>
-      </div>
-
-      <div id="result-banner" class="result-banner">
-        <div class="result-banner-label">
-          Email: <strong id="result-email"></strong> • <span id="result-envelope-label"></span>
-        </div>
-        <div id="result-amount" class="result-amount">0đ</div>
-        <div id="result-wish" class="result-wish"></div>
-        <button id="btn-go-payout" class="btn btn-gold" type="button" style="width: 100%;">
-          Nhập thông tin tài khoản ngân hàng / MoMo →
-        </button>
-      </div>
-
-      <form id="payout-form" class="payout-box hidden">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-          <strong style="color: var(--gold-light); font-size: 0.9rem;">Thông tin nhận chuyển khoản</strong>
-          <span id="payout-saved-badge" class="pill hidden">Đã lưu</span>
-        </div>
-        <p class="hint" style="margin: 4px 0 0;">Chọn Ngân hàng hoặc MoMo và nhập STK / SĐT để admin chuyển lì xì.</p>
-        <div class="payout-grid">
-          <select id="payout-method" class="select" aria-label="Ngân hàng hoặc MoMo" required>
-            <option value="">-- Chọn NH / MoMo --</option>
-            <option value="MoMo">MoMo</option>
-            <option value="Vietcombank">Vietcombank</option>
-            <option value="Techcombank">Techcombank</option>
-            <option value="MB Bank">MB Bank</option>
-            <option value="ACB">ACB</option>
-            <option value="VPBank">VPBank</option>
-            <option value="TPBank">TPBank</option>
-            <option value="BIDV">BIDV</option>
-            <option value="Agribank">Agribank</option>
-            <option value="Sacombank">Sacombank</option>
-            <option value="Ngân hàng khác">Ngân hàng khác</option>
-          </select>
-          <input
-            id="payout-account"
-            class="input"
-            type="text"
-            inputmode="numeric"
-            placeholder="Số tài khoản / SĐT MoMo"
-            required
-          />
-        </div>
-        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px;">
-          <button id="btn-save-payout" class="btn btn-gold" type="submit">Lưu thông tin CK</button>
-        </div>
+      <form class="row" id="payoutForm" style="margin-top: 12px;">
+        <input id="bankName" placeholder="Ngan hang (VD: VCB)" required />
+        <input id="accountNumber" placeholder="So tai khoan" required />
+        <input id="accountHolder" placeholder="Ten chu tai khoan" required />
+        <button type="submit">Luu STK</button>
       </form>
+    </section>
 
-      <div style="display: flex; justify-content: center;">
-        <button id="btn-result-ok" class="btn hidden" type="button" style="min-width: 160px;">Hoàn tất</button>
+    <section class="card">
+      <div class="row" style="justify-content: space-between;">
+        <strong>24 Bao Li Xi</strong>
+        <span class="status" id="poolInfo">Con lai: 24 bao</span>
       </div>
-    </div>
+      <div class="grid" id="lixiGrid"></div>
+    </section>
+
+    <section class="card hidden" id="adminPanel">
+      <div class="row" style="justify-content: space-between;">
+        <strong>Quan tri Admin</strong>
+        <div class="row">
+          <button class="ghost" id="btnTestConn">Test ket noi Sheet</button>
+          <button class="gold" id="btnResetAll">Reset sach du lieu</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Ten CS</th>
+            <th>Bao</th>
+            <th>Gia tri</th>
+            <th>Ngan hang</th>
+            <th>STK</th>
+            <th>Chu TK</th>
+          </tr>
+        </thead>
+        <tbody id="adminTableBody"></tbody>
+      </table>
+    </section>
   </div>
-
-  <!-- QR Transfer Modal -->
-  <div id="qr-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qr-title">
-    <div class="modal">
-      <div class="modal-head">
-        <h3 id="qr-title">Mã QR chuyển khoản lì xì</h3>
-        <button id="btn-close-qr" class="btn" type="button" style="padding: 6px 10px;">Đóng</button>
-      </div>
-      <div class="qr-box">
-        <div id="qr-summary" class="hint" style="margin: 0;"></div>
-        <img id="qr-image" alt="Mã QR VietQR" />
-        <div id="qr-note" class="hint" style="margin: 0; font-family: monospace;"></div>
-        <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;">
-          <button id="btn-copy-transfer" class="btn btn-gold" type="button">Copy nội dung CK</button>
-          <a id="btn-open-qr-link" class="btn" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">Mở ảnh QR</a>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Admin Modal -->
-  <div id="admin-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="admin-title">
-    <div class="modal">
-      <div class="modal-head">
-        <h3 id="admin-title">Quản trị Lì Xì</h3>
-        <button id="btn-close-admin" class="btn" type="button" style="padding: 6px 10px;">Đóng</button>
-      </div>
-
-      <div id="admin-pin-gate">
-        <p class="hint">Nhập mã PIN quản trị để cấu hình pool, whitelist và dữ liệu.</p>
-        <form id="pin-form" style="display: flex; gap: 8px;">
-          <input id="admin-pin-input" class="input" type="password" inputmode="numeric" placeholder="Mã PIN" required />
-          <button class="btn btn-gold" type="submit">Mở khóa</button>
-        </form>
-      </div>
-
-      <div id="admin-panel" class="hidden">
-        <h4 style="margin: 0 0 6px; color: var(--gold-light);">Cấu hình mệnh giá (tổng phải đúng 24 bao)</h4>
-        <div id="pool-editor-rows" class="pool-rows"></div>
-        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
-          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-            <button id="btn-add-pool-row" class="btn" type="button">+ Thêm mệnh giá</button>
-            <button id="btn-save-pool" class="btn btn-gold" type="button">Lưu &amp; Tạo lại 24 bao</button>
-          </div>
-          <span id="pool-editor-summary" class="pill">Tổng: 24 bao • 1.870.345đ</span>
-        </div>
-
-        <hr class="section-divider" />
-
-        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
-          <label class="checkbox-row" style="margin: 0;">
-            <input id="admin-whitelist-toggle" type="checkbox" />
-            Bật chế độ Whitelist Email
-          </label>
-          <button id="btn-reset-default-whitelist" class="btn" type="button" style="padding: 6px 10px; font-size: 0.78rem;">
-            Reset 24 mail mặc định
-          </button>
-        </div>
-        <textarea
-          id="admin-whitelist-textarea"
-          rows="6"
-          placeholder="Mỗi dòng: email|DD/MM/YYYY (hoặc phân tách bằng dấu phẩy / chấm phẩy)"
-        ></textarea>
-        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0;">
-          <span id="admin-whitelist-count" class="hint" style="margin: 0;">Đang có 24 email hợp lệ.</span>
-          <label class="btn" style="padding: 6px 10px; font-size: 0.78rem;">
-            Import CSV
-            <input id="admin-whitelist-csv" type="file" accept=".csv,.txt" class="hidden" />
-          </label>
-        </div>
-        <button id="btn-save-whitelist" class="btn" type="button" style="width: 100%;">Lưu Whitelist</button>
-
-        <hr class="section-divider" />
-
-        <h4 style="margin: 0 0 6px; color: var(--gold-light);">Reset lượt của 1 email</h4>
-        <div style="display: flex; gap: 8px; margin-bottom: 14px;">
-          <input id="admin-reset-email-input" class="input" type="email" placeholder="Nhập email cần reset lượt" />
-          <button id="btn-reset-email" class="btn btn-danger" type="button">Reset mail</button>
-        </div>
-
-        <button id="btn-reset-all-demo" class="btn btn-danger" type="button" style="width: 100%;">
-          Reset toàn bộ dữ liệu demo &amp; 24 mail mặc định
-        </button>
-        <button id="btn-admin-reset-pool" class="btn" type="button" style="width: 100%; margin-top: 8px;">
-          Reset lượt chơi &amp; xáo lại 24 bao
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <div id="toast-container" aria-live="polite"></div>
 
   <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      'use strict';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby9yvJbCk_m8_dM2tBRTfkl5usexTkggtSmgo2udTAEW-ScgKQt1_c2I_jcTOoU1zEiEw/exec';
+    const FALLBACK_CS = Array.from({ length: 24 }, (_, i) => ({
+      email: `cs${i + 1}@team.local`,
+      name: `CS ${i + 1}`
+    }));
 
-      const ENVELOPE_COUNT = 24;
-      const ADMIN_PIN = '3454';
+    let state = { csList: FALLBACK_CS, claims: {}, pool: [], updatedAt: '' };
+    let currentEmail = localStorage.getItem('lixi_current_email') || '';
+    let busy = false;
 
-      const STORAGE_KEYS = {
-        CONFIG: 'lixi_2026_config_v5',
-        POOL: 'lixi_2026_pool_v4',
-        CLAIMS: 'lixi_2026_claims_v4',
-        SESSION: 'lixi_2026_session_v4'
-      };
+    const fmtVnd = (n) => Number(n || 0).toLocaleString('vi-VN') + 'd';
 
-      const APP_ID = (typeof __app_id !== 'undefined' && __app_id) ? String(__app_id) : 'lixi-team-2026';
-      const SHARED_DOC_PATH = ['artifacts', APP_ID, 'public', 'data', 'lixi_state', 'main'];
+    async function apiGet() {
+      const res = await fetch(`${APPS_SCRIPT_URL}?action=state&_=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'GET failed');
+      return data.state;
+    }
 
-      // Google Sheet mục tiêu: Lixi2026
-      const GOOGLE_SHEET_CONFIG = {
-        spreadsheetId: '1ncFXZbzCUMqDIxenGAYjstxiR3ptHuHIhCHY4mkXBm4',
-        sheetName: 'Lixi2026',
-        gid: '568285371',
-        // Web App URL của Google Apps Script để 10-24 thiết bị đọc/ghi chung Sheet Lixi2026
-        appsScriptWebAppUrl: 'https://script.google.com/macros/s/AKfycby9yvJbCk_m8_dM2tBRTfkl5usexTkggtSmgo2udTAEW-ScgKQt1_c2I_jcTOoU1zEiEw/exec'
-      };
-
-      // Nếu host trên GitHub Pages (không có biến môi trường __firebase_config), điền config Firebase vào đây để đồng bộ 10-24+ thiết bị.
-      const GITHUB_PAGES_FIREBASE_CONFIG = {
-        apiKey: '',
-        authDomain: '',
-        projectId: '',
-        storageBucket: '',
-        messagingSenderId: '',
-        appId: ''
-      };
-
-      const DEFAULT_MEMBER_CREDENTIALS = [
-        { email: 'tran.truongbao1.cs@shopeemobile-external.com', name: 'Truong Bao Tran', dob: '07/06/2003' },
-        { email: 'tram.lehuynhngoc2.cs@shopeemobile-external.com', name: 'Le Huynh Ngoc Tram', dob: '10/10/2001' },
-        { email: 'anh.nguyenhatuan2.cs@shopeemobile-external.com', name: 'Nguyen Ha Tuan Anh', dob: '28/10/1996' },
-        { email: 'tuan.hoangquoc2.cs@shopeemobile-external.com', name: 'Hoang Quoc Tuan', dob: '07/02/2003' },
-        { email: 'anh.caoky2.cs@shopeemobile-external.com', name: 'Cao Ky Anh', dob: '20/10/2003' },
-        { email: 'han.luuvungoc1.cs@shopeemobile-external.com', name: 'Luu Vu Ngoc Han', dob: '11/09/1996' },
-        { email: 'nguyenhuynhtamnhu2.cs@shopeemobile-external.com', name: 'Nguyen Huynh Tam Nhu', dob: '14/12/2003' },
-        { email: 'nguyenthitrucphuong2.cs@shopeemobile-external.com', name: 'Nguyen Thi Truc Phuong', dob: '31/10/2005' },
-        { email: 'vuhahaiky2.cs@shopeemobile-external.com', name: 'Vu Ha Hai Ky', dob: '17/12/2003' },
-        { email: 'tran.leque3.cs@shopeemobile-external.com', name: 'Le Que Tran', dob: '22/01/2003' },
-        { email: 'quynh.nguyenngocphuong1.cs@shopeemobile-external.com', name: 'Nguyen Ngoc Phuong Quynh', dob: '09/02/2001' },
-        { email: 'phuong.nguyenhominh2.cs@shopeemobile-external.com', name: 'Nguyen Ho Minh Phuong', dob: '13/10/2000' },
-        { email: 'xuan.dangnhu3.cs@shopeemobile-external.com', name: 'Dang Nhu Xuan', dob: '12/10/2003' },
-        { email: 'nguyenhoangliem2.cs@shopeemobile-external.com', name: 'Nguyen Hoang Liem', dob: '25/07/2006' },
-        { email: 'huynhthiminhtho2.cs@shopeemobile-external.com', name: 'Huynh Thi Minh Tho', dob: '02/09/2003' },
-        { email: 'nguyenxuantrang2.cs@shopeemobile-external.com', name: 'Nguyen Xuan Trang', dob: '15/01/2004' },
-        { email: 'hodoanmanhquynh2.cs@shopeemobile-external.com', name: 'Ho Doan Manh Quynh', dob: '06/08/1997' },
-        { email: 'nguyenminhkhang2.cs@shopeemobile-external.com', name: 'Nguyen Minh Khang', dob: '21/05/2001' },
-        { email: 'nguyenchaunhutthanh2.cs@shopeemobile-external.com', name: 'Nguyen Chau Nhut Thanh', dob: '28/10/1992' },
-        { email: 'hoangkhaduy2.cs@shopeemobile-external.com', name: 'Hoang Kha Duy', dob: '29/09/2004' },
-        { email: 'maixuanlinh2.cs@shopeemobile-external.com', name: 'Mai Xuan Linh', dob: '03/12/2003' },
-        { email: 'lethihongdao2.cs@shopeemobile-external.com', name: 'Le Thi Hong Dao', dob: '15/12/1998' },
-        { email: 'letanquocduy3.cs@shopeemobile-external.com', name: 'Le Tan Quoc Duy', dob: '13/11/2004' },
-        { email: 'buiconghuan2.cs@shopeemobile-external.com', name: 'Bui Cong Huan', dob: '19/02/1999' }
-      ];
-
-      const DEFAULT_ALLOWED_EMAILS = DEFAULT_MEMBER_CREDENTIALS.map(function (m) {
-        return m.email.toLowerCase();
+    async function apiPost(payload) {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
       });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'POST failed');
+      return data.state;
+    }
 
-      const DEFAULT_POOL_CONFIG = [
-        { amount: 22222, qty: 1 },
-        { amount: 23456, qty: 1 },
-        { amount: 33333, qty: 1 },
-        { amount: 34567, qty: 1 },
-        { amount: 45678, qty: 1 },
-        { amount: 55555, qty: 1 },
-        { amount: 56789, qty: 1 },
-        { amount: 57576, qty: 1 },
-        { amount: 58585, qty: 1 },
-        { amount: 59595, qty: 1 },
-        { amount: 61616, qty: 1 },
-        { amount: 62626, qty: 1 },
-        { amount: 63636, qty: 1 },
-        { amount: 64646, qty: 1 },
-        { amount: 65656, qty: 1 },
-        { amount: 66666, qty: 1 },
-        { amount: 67676, qty: 1 },
-        { amount: 67890, qty: 1 },
-        { amount: 68686, qty: 1 },
-        { amount: 77777, qty: 1 },
-        { amount: 88888, qty: 1 },
-        { amount: 99999, qty: 1 },
-        { amount: 111111, qty: 1 },
-        { amount: 456789, qty: 1 }
-      ];
+    function renderAll() {
+      const rawCs = (state.csList && state.csList.length) ? state.csList : FALLBACK_CS;
+      const csList = rawCs.map(c => ({ email: c.email, name: c.name || c.email }));
 
-      const VIETQR_BANK_CODES = {
-        'Vietcombank': 'VCB',
-        'Techcombank': 'TCB',
-        'MB Bank': 'MB',
-        'ACB': 'ACB',
-        'VPBank': 'VPB',
-        'TPBank': 'TPB',
-        'BIDV': 'BIDV',
-        'Agribank': 'VBA',
-        'Sacombank': 'STB'
-      };
+      if (!currentEmail || !csList.some(c => c.email === currentEmail)) {
+        currentEmail = csList[0].email;
+      }
+      localStorage.setItem('lixi_current_email', currentEmail);
 
-      const WISHES = [
-        'Chúc mừng năm mới, vạn sự như ý!',
-        'An khang thịnh vượng!',
-        'Tấn tài tấn lộc!',
-        'Năm mới sức khỏe dồi dào!',
-        'Cung chúc tân xuân!',
-        'Vạn sự bình an!',
-        'Phát tài phát lộc!',
-        'Năm mới nhiều niềm vui!',
-        'Làm ăn thuận lợi!',
-        'Gia đình hạnh phúc!',
-        'Tiền vào như nước!',
-        'May mắn ngập tràn!',
-        'Mã đáo thành công!',
-        'Khai xuân hồng phát!',
-        'Lộc biếc mai vàng!',
-        'Vạn lộc bình an!',
-        'Công việc hanh thông!',
-        'Tâm an vạn sự lành!',
-        'Cười nhiều như hoa!',
-        'Đủ đầy sung túc!',
-        'Vững bước thành công!',
-        'Ngủ ngon ít deadline!',
-        'Chuyện gì cũng suôn sẻ!',
-        'Năm mới rực rỡ!'
-      ];
+      const sel = document.getElementById('csSelect');
+      sel.innerHTML = csList.map(c => `<option value="${c.email}">${c.name}</option>`).join('');
+      sel.value = currentEmail;
 
-      function byId(id) {
-        return document.getElementById(id);
+      const currentCs = csList.find(c => c.email === currentEmail) || csList[0];
+      document.getElementById('currentCsName').textContent = currentCs.name;
+
+      const claims = state.claims || {};
+      const myClaim = claims[currentEmail];
+      document.getElementById('myClaimInfo').textContent = myClaim
+        ? `Da boc bao #${myClaim.boxIndex} - ${fmtVnd(myClaim.amount)}`
+        : 'Chua boc bao';
+
+      document.getElementById('bankName').value = (myClaim && myClaim.bankName) || '';
+      document.getElementById('accountNumber').value = (myClaim && myClaim.accountNumber) || '';
+      document.getElementById('accountHolder').value = (myClaim && myClaim.accountHolder) || '';
+
+      const claimedBoxes = new Map();
+      Object.values(claims).forEach(c => claimedBoxes.set(Number(c.boxIndex), c));
+
+      const grid = document.getElementById('lixiGrid');
+      grid.innerHTML = '';
+      for (let i = 1; i <= 24; i++) {
+        const c = claimedBoxes.get(i);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'lixi' + (c ? ' opened' : '');
+        btn.disabled = Boolean(c) || Boolean(myClaim) || busy;
+        btn.innerHTML = c
+          ? `<div>#${i}</div><div style="font-size:12px">${c.name}</div><div>${fmtVnd(c.amount)}</div>`
+          : `<div>#${i}</div><div style="font-size:12px;opacity:.9">Hai loc</div>`;
+        btn.addEventListener('click', () => handleClaim(i, btn));
+        grid.appendChild(btn);
       }
 
-      function formatVND(amount) {
-        return Number(amount || 0).toLocaleString('vi-VN') + 'đ';
-      }
+      const poolCount = Array.isArray(state.pool) ? state.pool.length : Math.max(0, 24 - Object.keys(claims).length);
+      document.getElementById('poolInfo').textContent = `Da boc: ${Object.keys(claims).length}/24 - Con lai: ${poolCount}`;
 
-      function escapeHtml(str) {
-        return String(str || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
+      const tbody = document.getElementById('adminTableBody');
+      tbody.innerHTML = csList.map(c => {
+        const cl = claims[c.email];
+        return `<tr>
+          <td>${c.name}</td>
+          <td>${cl ? '#' + cl.boxIndex : '-'}</td>
+          <td>${cl ? fmtVnd(cl.amount) : '-'}</td>
+          <td>${cl ? (cl.bankName || '-') : '-'}</td>
+          <td>${cl ? (cl.accountNumber || '-') : '-'}</td>
+          <td>${cl ? (cl.accountHolder || '-') : '-'}</td>
+        </tr>`;
+      }).join('');
 
-      function normalizeEmail(rawEmail, normalizeGmail) {
-        var email = String(rawEmail || '').trim().toLowerCase();
-        if (!email) return '';
-        if (normalizeGmail) {
-          var parts = email.split('@');
-          if (parts.length === 2) {
-            var local = parts[0].split('+')[0];
-            var domain = parts[1] === 'googlemail.com' ? 'gmail.com' : parts[1];
-            if (domain === 'gmail.com') {
-              local = local.replace(/\./g, '');
-            }
-            email = local + '@' + domain;
-          }
-        }
-        return email;
-      }
+      document.getElementById('statusText').textContent =
+        `Dong bo luc: ${state.updatedAt ? new Date(state.updatedAt).toLocaleTimeString('vi-VN') : 'san sang'}`;
+    }
 
-      function shuffleArray(arr) {
-        var copy = arr.slice();
-        for (var i = copy.length - 1; i > 0; i--) {
-          var j = Math.floor(Math.random() * (i + 1));
-          var tmp = copy[i];
-          copy[i] = copy[j];
-          copy[j] = tmp;
-        }
-        return copy;
-      }
-
-      function buildPoolFromConfig(poolConfig) {
-        var items = [];
-        var idx = 1;
-        var list = Array.isArray(poolConfig) ? poolConfig : DEFAULT_POOL_CONFIG;
-        for (var r = 0; r < list.length; r++) {
-          var row = list[r] || {};
-          var qty = Math.max(0, Number(row.qty) || 0);
-          var amount = Math.max(0, Number(row.amount) || 0);
-          for (var i = 0; i < qty; i++) {
-            items.push({
-              id: 'env-' + idx + '-' + Math.random().toString(36).slice(2, 7),
-              amount: amount,
-              claimedByEmail: null,
-              claimedAt: null
-            });
-            idx++;
-          }
-        }
-        if (items.length !== ENVELOPE_COUNT) {
-          items = [];
-          for (var k = 0; k < DEFAULT_POOL_CONFIG.length && items.length < ENVELOPE_COUNT; k++) {
-            items.push({
-              id: 'env-def-' + (k + 1),
-              amount: DEFAULT_POOL_CONFIG[k].amount,
-              claimedByEmail: null,
-              claimedAt: null
-            });
-          }
-        }
-        return shuffleArray(items.slice(0, ENVELOPE_COUNT));
-      }
-
-      function showToast(message, type) {
-        var container = byId('toast-container');
-        if (!container) return;
-        var el = document.createElement('div');
-        el.className = 'toast ' + (type || 'info');
-        el.textContent = message;
-        container.appendChild(el);
-        setTimeout(function () {
-          if (el.parentNode) el.parentNode.removeChild(el);
-        }, 3400);
-      }
-
-      function updateSyncBadge() {
-        var pill = byId('sync-status-pill');
-        var notice = byId('sync-notice');
-        var noticeText = byId('sync-notice-text');
-        var label = state.cloudStatus || (hasSheetsSync() ? 'Sheet Lixi2026' : (state.cloudEnabled ? 'Realtime Sync' : 'Local only'));
-        var isConnected = Boolean(state.cloudEnabled) && !/lỗi|error/i.test(label);
-
-        if (pill) {
-          pill.textContent = 'Sync: ' + label;
-          pill.className = isConnected ? 'pill ok' : 'pill warn';
-        }
-        if (notice) {
-          notice.classList.toggle('hidden', isConnected);
-        }
-        if (noticeText && state.lastSyncError) {
-          noticeText.innerHTML =
-            '<strong>Lỗi đồng bộ Google Sheets:</strong> ' + escapeHtml(state.lastSyncError) +
-            ' — Kiểm tra lại link Apps Script (nên deploy bằng tài khoản Google cá nhân, <strong>Who has access: Anyone</strong>) và thử bấm <strong>Test kết nối Sheet</strong>.';
-        }
-      }
-
-      function setLoginError(message) {
-        var errEl = byId('login-error');
-        var inputEl = byId('email-input');
-        if (!errEl) return;
-        if (message) {
-          errEl.textContent = message;
-          errEl.classList.remove('hidden');
-          if (inputEl) inputEl.style.borderColor = 'rgba(239, 68, 68, 0.85)';
-        } else {
-          errEl.textContent = '';
-          errEl.classList.add('hidden');
-          if (inputEl) inputEl.style.borderColor = '';
-        }
-      }
-
-      function launchConfetti() {
-        var canvas = byId('confetti-canvas');
-        if (!canvas) return;
-        var ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-
-        var colors = ['#f6c453', '#ef4444', '#ffe7a3', '#22c55e', '#ffffff'];
-        var pieces = [];
-        for (var i = 0; i < 110; i++) {
-          pieces.push({
-            x: Math.random() * canvas.width,
-            y: -20 - Math.random() * canvas.height * 0.4,
-            w: 6 + Math.random() * 7,
-            h: 4 + Math.random() * 6,
-            vx: (Math.random() - 0.5) * 4,
-            vy: 2.5 + Math.random() * 4.5,
-            rot: Math.random() * Math.PI * 2,
-            vrot: (Math.random() - 0.5) * 0.2,
-            color: colors[Math.floor(Math.random() * colors.length)]
-          });
-        }
-
-        var frames = 0;
-        function tick() {
-          frames++;
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          for (var i = 0; i < pieces.length; i++) {
-            var p = pieces[i];
-            p.x += p.vx;
-            p.y += p.vy;
-            p.rot += p.vrot;
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate(p.rot);
-            ctx.fillStyle = p.color;
-            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-            ctx.restore();
-          }
-          if (frames < 130) {
-            requestAnimationFrame(tick);
-          } else {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-          }
-        }
-        requestAnimationFrame(tick);
-      }
-
-      const ALLOWED_EMAILS = new Set(DEFAULT_ALLOWED_EMAILS.map(function (e) { return e.toLowerCase(); }));
-      const MEMBER_DOB_MAP = new Map();
-      const MEMBER_NAME_MAP = new Map();
-      const state = {
-        config: {
-          poolConfig: DEFAULT_POOL_CONFIG.map(function (x) { return { amount: x.amount, qty: x.qty }; }),
-          whitelistEnabled: true,
-          whitelist: DEFAULT_ALLOWED_EMAILS.slice(),
-          credentials: DEFAULT_MEMBER_CREDENTIALS.map(function (m) {
-            return { email: m.email.toLowerCase(), dob: m.dob };
-          })
-        },
-        pool: [],
-        claims: [],
-        session: null,
-        adminUnlocked: false,
-        isPicking: false,
-        activeClaimEmail: null,
-        cloudEnabled: false,
-        cloudStatus: 'Local',
-        db: null,
-        auth: null,
-        user: null,
-        docRef: null,
-        unsubscribeCloud: null,
-        lastCloudSyncAt: 0
-      };
-
-      function getDeviceFingerprint() {
-        try {
-          var raw = [
-            navigator.userAgent || '',
-            navigator.language || '',
-            screen.width + 'x' + screen.height,
-            Intl.DateTimeFormat().resolvedOptions().timeZone || ''
-          ].join('|');
-          var hash = 0;
-          for (var i = 0; i < raw.length; i++) {
-            hash = ((hash << 5) - hash) + raw.charCodeAt(i);
-            hash |= 0;
-          }
-          return 'dev-' + Math.abs(hash).toString(36);
-        } catch (e) {
-          return 'dev-unknown';
-        }
-      }
-
-      const DEVICE_ID = getDeviceFingerprint();
-
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(state.config));
-          localStorage.setItem(STORAGE_KEYS.POOL, JSON.stringify(state.pool));
-          localStorage.setItem(STORAGE_KEYS.CLAIMS, JSON.stringify(state.claims));
-          localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(state.session));
-        } catch (err) {
-          console.error('Save error:', err);
-        }
-      }
-
-      function hasSheetsSync() {
-        return Boolean(
-          GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl &&
-          /^https:\/\/script\.google\.com\/(?:a\/macros\/[^/]+\/)?macros\/s\//i.test(GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl.trim())
-        );
-      }
-
-      function applyRemoteSnapshot(data) {
-        if (!data || typeof data !== 'object') return;
-        if (data.config && typeof data.config === 'object') {
-          state.config = {
-            poolConfig: Array.isArray(data.config.poolConfig) && data.config.poolConfig.length > 0
-              ? data.config.poolConfig
-              : state.config.poolConfig,
-            whitelistEnabled: data.config.whitelistEnabled !== undefined
-              ? Boolean(data.config.whitelistEnabled)
-              : true,
-            whitelist: Array.isArray(data.config.whitelist) && data.config.whitelist.length > 0
-              ? data.config.whitelist
-              : state.config.whitelist,
-            credentials: Array.isArray(data.config.credentials) && data.config.credentials.length > 0
-              ? data.config.credentials
-              : state.config.credentials
-          };
-          syncAllowedEmailsSet();
-        }
-        if (Array.isArray(data.pool) && data.pool.length === ENVELOPE_COUNT) {
-          state.pool = data.pool;
-        }
-        if (Array.isArray(data.claims)) {
-          state.claims = data.claims;
-        }
-        state.lastCloudSyncAt = Date.now();
-        saveState();
+    async function handleClaim(boxIndex, btn) {
+      if (busy) return;
+      busy = true;
+      btn.classList.add('picking');
+      try {
+        const csList = state.csList || FALLBACK_CS;
+        const cs = csList.find(c => c.email === currentEmail) || { email: currentEmail, name: currentEmail };
+        await new Promise(r => setTimeout(r, 260));
+        state = await apiPost({ action: 'claim', email: cs.email, name: cs.name, boxIndex });
+        renderAll();
+      } catch (err) {
+        alert('Loi boc bao: ' + err.message);
+      } finally {
+        busy = false;
         renderAll();
       }
+    }
 
-      async function pullFromGoogleSheets() {
-        if (!hasSheetsSync()) return false;
-        var baseUrl = GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl.trim();
-        var sep = baseUrl.indexOf('?') === -1 ? '?' : '&';
-        var url = baseUrl + sep +
-          'action=state' +
-          '&spreadsheetId=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.spreadsheetId) +
-          '&sheetName=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.sheetName) +
-          '&_t=' + Date.now();
-
-        var res = await fetch(url, { method: 'GET', cache: 'no-store' });
-        if (!res.ok) throw new Error('Sheets GET failed: ' + res.status);
-        var text = await res.text();
-        var payload;
-        try {
-          payload = JSON.parse(text);
-        } catch (_parseErr) {
-          throw new Error('Apps Script trả về HTML/không phải JSON (có thể bị chặn đăng nhập Workspace hoặc CORS).');
-        }
-        if (payload && payload.ok) {
-          state.lastSyncError = '';
-          if (payload.state) {
-            applyRemoteSnapshot(payload.state);
-          }
-          return true;
-        }
-        throw new Error((payload && payload.error) || 'Sheets GET returned ok=false');
-      }
-
-      async function initSheetsPolling() {
-        if (!hasSheetsSync()) return;
-        try {
-          await pullFromGoogleSheets();
-          state.cloudEnabled = true;
-          state.cloudStatus = 'Sheet Lixi2026';
-          updateSyncBadge();
-          renderHeaderAndLogin();
-        } catch (err) {
-          console.error('Sheets initial pull error:', err);
-          state.cloudEnabled = false;
-          state.cloudStatus = 'Sheet lỗi';
-          state.lastSyncError = err && err.message ? err.message : String(err);
-          updateSyncBadge();
-          renderHeaderAndLogin();
-        }
-
-        if (state.sheetsPollTimer) {
-          clearInterval(state.sheetsPollTimer);
-        }
-        state.sheetsPollTimer = setInterval(async function () {
-          if (state.isPicking) return;
-          try {
-            await pullFromGoogleSheets();
-            state.cloudEnabled = true;
-            state.cloudStatus = 'Sheet Lixi2026';
-            updateSyncBadge();
-            renderHeaderAndLogin();
-          } catch (err) {
-            state.cloudEnabled = false;
-            state.cloudStatus = 'Sheet lỗi';
-            state.lastSyncError = err && err.message ? err.message : String(err);
-            updateSyncBadge();
-          }
-        }, 5000);
-      }
-
-      async function initCloudSync() {
-        if (hasSheetsSync()) {
-          await initSheetsPolling();
-          return;
-        }
-
-        var configRaw = (typeof __firebase_config !== 'undefined') ? __firebase_config : '';
-        var firebaseConfig = null;
-
-        if (configRaw) {
-          firebaseConfig = typeof configRaw === 'string' ? JSON.parse(configRaw) : configRaw;
-        } else if (GITHUB_PAGES_FIREBASE_CONFIG && GITHUB_PAGES_FIREBASE_CONFIG.apiKey && GITHUB_PAGES_FIREBASE_CONFIG.projectId) {
-          firebaseConfig = GITHUB_PAGES_FIREBASE_CONFIG;
-        }
-
-        if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
-          state.cloudEnabled = false;
-          state.cloudStatus = 'Local only';
-          updateSyncBadge();
-          renderHeaderAndLogin();
-          return;
-        }
-
-        try {
-          state.cloudStatus = 'Đang kết nối...';
-          updateSyncBadge();
-
-          var appMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
-          var authMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
-          var fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
-
-          var app = appMod.initializeApp(firebaseConfig, 'lixi-team-2026-app');
-          var auth = authMod.getAuth(app);
-          var db = fsMod.getFirestore(app);
-
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await authMod.signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await authMod.signInAnonymously(auth);
-          }
-
-          var user = auth.currentUser;
-          if (!user) {
-            state.cloudEnabled = false;
-            state.cloudStatus = 'Auth lỗi';
-            updateSyncBadge();
-            return;
-          }
-
-          state.appMod = appMod;
-          state.fsMod = fsMod;
-          state.db = db;
-          state.auth = auth;
-          state.user = user;
-          state.docRef = fsMod.doc(db, SHARED_DOC_PATH[0], SHARED_DOC_PATH[1], SHARED_DOC_PATH[2], SHARED_DOC_PATH[3], SHARED_DOC_PATH[4], SHARED_DOC_PATH[5]);
-          state.cloudEnabled = true;
-          state.cloudStatus = 'Realtime Sync';
-          updateSyncBadge();
-
-          await fsMod.runTransaction(db, async function (tx) {
-            var snap = await tx.get(state.docRef);
-            if (!snap.exists()) {
-              tx.set(state.docRef, {
-                config: state.config,
-                pool: state.pool,
-                claims: state.claims,
-                updatedAt: new Date().toISOString(),
-                updatedBy: user.uid
-              });
-            }
-          });
-
-          if (state.unsubscribeCloud) {
-            state.unsubscribeCloud();
-          }
-
-          state.unsubscribeCloud = fsMod.onSnapshot(
-            state.docRef,
-            function (snap) {
-              if (!snap.exists()) return;
-              var data = snap.data() || {};
-              if (data.config && typeof data.config === 'object') {
-                state.config = {
-                  poolConfig: Array.isArray(data.config.poolConfig) && data.config.poolConfig.length > 0
-                    ? data.config.poolConfig
-                    : state.config.poolConfig,
-                  whitelistEnabled: data.config.whitelistEnabled !== undefined
-                    ? Boolean(data.config.whitelistEnabled)
-                    : true,
-                  whitelist: Array.isArray(data.config.whitelist) && data.config.whitelist.length > 0
-                    ? data.config.whitelist
-                    : state.config.whitelist,
-                  credentials: Array.isArray(data.config.credentials) && data.config.credentials.length > 0
-                    ? data.config.credentials
-                    : state.config.credentials
-                };
-                syncAllowedEmailsSet();
-              }
-              if (Array.isArray(data.pool) && data.pool.length === ENVELOPE_COUNT) {
-                state.pool = data.pool;
-              }
-              if (Array.isArray(data.claims)) {
-                state.claims = data.claims;
-              }
-              state.lastCloudSyncAt = Date.now();
-              saveState();
-              renderAll();
-
-              if (state.activeClaimEmail) {
-                var updatedClaim = findClaimByEmail(state.activeClaimEmail);
-                if (updatedClaim && updatedClaim.payout && updatedClaim.payout.method && updatedClaim.payout.account) {
-                  var badgeEl = byId('payout-saved-badge');
-                  if (badgeEl) {
-                    badgeEl.classList.remove('hidden');
-                    badgeEl.className = 'pill ok';
-                    badgeEl.textContent = 'Đã lưu';
-                  }
-                  if (byId('btn-result-ok')) byId('btn-result-ok').classList.remove('hidden');
-                  if (byId('btn-close-result')) byId('btn-close-result').classList.remove('hidden');
-                }
-              }
-            },
-            function (err) {
-              console.error('Firestore snapshot error:', err);
-              state.cloudEnabled = false;
-              state.cloudStatus = 'Rules/Sync lỗi';
-              updateSyncBadge();
-              renderHeaderAndLogin();
-              showToast('Không thể đồng bộ Firestore (kiểm tra Rules & Anonymous Auth).', 'error');
-            }
-          );
-
-          renderHeaderAndLogin();
-        } catch (err) {
-          console.error('Cloud init error:', err);
-          state.cloudEnabled = false;
-          state.cloudStatus = 'Local only';
-          updateSyncBadge();
-          renderHeaderAndLogin();
-          showToast('Đang chạy Local only (chưa kết nối được Firebase).', 'info');
-        }
-      }
-
-      async function writeCloudSnapshot(mutateFn, antiCheatOptions) {
-        if (hasSheetsSync()) {
-          var opts = antiCheatOptions || {};
-          var url = GOOGLE_SHEET_CONFIG.appsScriptWebAppUrl.trim();
-          var latestState = {
-            config: state.config,
-            pool: state.pool,
-            claims: state.claims
-          };
-          if (!opts.skipPull) {
-            try {
-              var getSep = url.indexOf('?') === -1 ? '?' : '&';
-              var getRes = await fetch(
-                url + getSep + 'action=state&spreadsheetId=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.spreadsheetId) + '&sheetName=' + encodeURIComponent(GOOGLE_SHEET_CONFIG.sheetName) + '&_t=' + Date.now(),
-                { method: 'GET', cache: 'no-store' }
-              );
-              if (getRes.ok) {
-                var getJson = await getRes.json();
-                if (getJson && getJson.ok && getJson.state) {
-                  latestState = {
-                    config: getJson.state.config || state.config,
-                    pool: Array.isArray(getJson.state.pool) ? getJson.state.pool.slice() : state.pool.slice(),
-                    claims: Array.isArray(getJson.state.claims) ? getJson.state.claims.slice() : state.claims.slice()
-                  };
-                }
-              }
-            } catch (_e) {}
-          }
-
-          var working = {
-            config: latestState.config,
-            pool: Array.isArray(latestState.pool) ? latestState.pool.slice() : state.pool.slice(),
-            claims: Array.isArray(latestState.claims) ? latestState.claims.slice() : state.claims.slice()
-          };
-
-          var outcome = mutateFn(working, opts);
-          if (outcome && outcome.error) {
-            applyRemoteSnapshot(working);
-            return outcome;
-          }
-
-          var postRes = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'commit',
-              reset: Boolean(opts.reset),
-              spreadsheetId: GOOGLE_SHEET_CONFIG.spreadsheetId,
-              sheetName: GOOGLE_SHEET_CONFIG.sheetName,
-              state: {
-                config: working.config,
-                pool: working.pool,
-                claims: working.claims,
-                updatedAt: new Date().toISOString(),
-                deviceId: DEVICE_ID
-              },
-              claim: outcome && outcome.claim ? outcome.claim : null
-            })
-          });
-
-          if (!postRes.ok) {
-            throw new Error('Sheets POST failed: ' + postRes.status);
-          }
-
-          var postJson = await postRes.json();
-          if (postJson && postJson.error) {
-            if (postJson.state) applyRemoteSnapshot(postJson.state);
-            return postJson;
-          }
-          if (postJson && postJson.state) {
-            applyRemoteSnapshot(postJson.state);
-          } else {
-            applyRemoteSnapshot(working);
-          }
-          return outcome || { ok: true };
-        }
-
-        if (!state.cloudEnabled || !state.db || !state.docRef || !state.user || !state.fsMod) {
-          var localResult = mutateFn({
-            config: state.config,
-            pool: state.pool,
-            claims: state.claims
-          });
-          saveState();
-          return localResult;
-        }
-
-        var fsMod = state.fsMod;
-        return await fsMod.runTransaction(state.db, async function (tx) {
-          var snap = await tx.get(state.docRef);
-          var current = snap.exists() ? snap.data() : {
-            config: state.config,
-            pool: state.pool,
-            claims: state.claims
-          };
-
-          var working = {
-            config: current.config || state.config,
-            pool: Array.isArray(current.pool) ? current.pool.slice() : state.pool.slice(),
-            claims: Array.isArray(current.claims) ? current.claims.slice() : state.claims.slice()
-          };
-
-          var outcome = mutateFn(working, antiCheatOptions || {});
-          if (outcome && outcome.error) {
-            return outcome;
-          }
-
-          tx.set(state.docRef, {
-            config: working.config,
-            pool: working.pool,
-            claims: working.claims,
-            updatedAt: new Date().toISOString(),
-            updatedBy: state.user.uid
-          });
-
-          return outcome || { ok: true };
-        });
-      }
-
-      function normalizeDob(raw) {
-        var cleaned = String(raw || '').trim().replace(/[-.]/g, '/');
-        var parts = cleaned.split('/');
-        if (parts.length !== 3) return '';
-        var day = parts[0].padStart(2, '0');
-        var month = parts[1].padStart(2, '0');
-        var year = parts[2];
-        if (!/^\d{2}$/.test(day) || !/^\d{2}$/.test(month) || !/^\d{4}$/.test(year)) return '';
-        var d = Number(day);
-        var m = Number(month);
-        var y = Number(year);
-        if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1950 || y > 2015) return '';
-        return day + '/' + month + '/' + year;
-      }
-
-      function parseWhitelistInput(text) {
-        var tokens = String(text || '')
-          .split(/[\r\n,;]+/)
-          .map(function (s) { return s.trim().toLowerCase(); })
-          .filter(Boolean);
-        var emails = [];
-        var credentials = [];
-        var seen = new Set();
-
-        tokens.forEach(function (token) {
-          var parts = token.split('|');
-          var email = String(parts[0] || '').trim().toLowerCase();
-          if (!email || seen.has(email)) return;
-          seen.add(email);
-          emails.push(email);
-          var dob = parts[1] ? normalizeDob(parts[1]) : '';
-          if (dob) {
-            credentials.push({ email: email, dob: dob });
-          }
-        });
-
-        return { emails: emails, credentials: credentials };
-      }
-
-      function syncAllowedEmailsSet() {
-        ALLOWED_EMAILS.clear();
-        MEMBER_DOB_MAP.clear();
-        MEMBER_NAME_MAP.clear();
-
-        DEFAULT_MEMBER_CREDENTIALS.forEach(function (m) {
-          var key = m.email.toLowerCase();
-          MEMBER_DOB_MAP.set(key, normalizeDob(m.dob));
-          if (m.name) MEMBER_NAME_MAP.set(key, m.name);
-        });
-
-        var creds = Array.isArray(state.config.credentials) ? state.config.credentials : [];
-        creds.forEach(function (c) {
-          var email = String(c.email || '').trim().toLowerCase();
-          var dob = normalizeDob(c.dob);
-          if (email && dob) MEMBER_DOB_MAP.set(email, dob);
-          if (email && c.name) MEMBER_NAME_MAP.set(email, c.name);
-        });
-
-        var source = state.config.whitelistEnabled
-          ? (state.config.whitelist || [])
-          : DEFAULT_ALLOWED_EMAILS;
-        source.forEach(function (email) {
-          var norm = String(email || '').trim().toLowerCase();
-          if (norm) ALLOWED_EMAILS.add(norm);
-        });
-      }
-
-      function getCsDisplayName(email) {
-        var norm = String(email || '').trim().toLowerCase();
-        if (MEMBER_NAME_MAP.get(norm)) return MEMBER_NAME_MAP.get(norm);
-        var local = norm.split('@')[0] || norm;
-        return local.replace(/\.cs$/i, '');
-      }
-
-      function isWhitelisted(email) {
-        if (!state.config.whitelistEnabled) return true;
-        var norm = String(email || '').trim().toLowerCase();
-        return ALLOWED_EMAILS.has(norm);
-      }
-
-      function isValidMemberCredentials(rawEmail, rawDob) {
-        var normEmail = normalizeEmail(rawEmail, true);
-        var normDob = normalizeDob(rawDob);
-        if (!normDob) return { ok: false, reason: 'Vui lòng nhập ngày sinh đúng định dạng DD/MM/YYYY.' };
-
-        var emailAllowed = isWhitelisted(rawEmail) || isWhitelisted(normEmail);
-        if (!emailAllowed) {
-          return { ok: false, reason: 'Email không hợp lệ hoặc không có trong danh sách whitelist.' };
-        }
-
-        var expectedDob = MEMBER_DOB_MAP.get(normEmail) || MEMBER_DOB_MAP.get(String(rawEmail || '').trim().toLowerCase());
-        if (expectedDob && expectedDob !== normDob) {
-          return { ok: false, reason: 'Ngày tháng năm sinh không khớp với email đã đăng ký.' };
-        }
-
-        return { ok: true, normalizedEmail: normEmail, normalizedDob: normDob };
-      }
-
-      function loadState() {
-        try {
-          var rawConfig = localStorage.getItem(STORAGE_KEYS.CONFIG);
-          if (rawConfig) {
-            var parsed = JSON.parse(rawConfig);
-            if (parsed && typeof parsed === 'object') {
-              state.config = {
-                poolConfig: Array.isArray(parsed.poolConfig) && parsed.poolConfig.length > 0
-                  ? parsed.poolConfig
-                  : DEFAULT_POOL_CONFIG.map(function (x) { return { amount: x.amount, qty: x.qty }; }),
-                whitelistEnabled: parsed.whitelistEnabled !== undefined ? Boolean(parsed.whitelistEnabled) : true,
-                whitelist: Array.isArray(parsed.whitelist) && parsed.whitelist.length > 0
-                  ? parsed.whitelist.map(function (e) { return String(e).trim().toLowerCase(); })
-                  : DEFAULT_ALLOWED_EMAILS.slice(),
-                credentials: Array.isArray(parsed.credentials) && parsed.credentials.length > 0
-                  ? parsed.credentials
-                  : DEFAULT_MEMBER_CREDENTIALS.map(function (m) { return { email: m.email.toLowerCase(), dob: m.dob }; })
-              };
-            }
-          }
-          syncAllowedEmailsSet();
-
-          var rawClaims = localStorage.getItem(STORAGE_KEYS.CLAIMS);
-          if (rawClaims) {
-            var parsedClaims = JSON.parse(rawClaims);
-            state.claims = Array.isArray(parsedClaims) ? parsedClaims : [];
-          }
-
-          var rawPool = localStorage.getItem(STORAGE_KEYS.POOL);
-          if (rawPool) {
-            var parsedPool = JSON.parse(rawPool);
-            if (Array.isArray(parsedPool) && parsedPool.length === ENVELOPE_COUNT) {
-              state.pool = parsedPool;
-            } else {
-              state.pool = buildPoolFromConfig(state.config.poolConfig);
-            }
-          } else {
-            state.pool = buildPoolFromConfig(state.config.poolConfig);
-          }
-
-          var rawSession = localStorage.getItem(STORAGE_KEYS.SESSION);
-          if (rawSession) {
-            var parsedSession = JSON.parse(rawSession);
-            if (parsedSession && parsedSession.normalizedEmail) {
-              state.session = parsedSession;
-            }
-          }
-        } catch (err) {
-          console.error('Hydration fallback:', err);
-          syncAllowedEmailsSet();
-          state.claims = [];
-          state.session = null;
-          state.pool = buildPoolFromConfig(DEFAULT_POOL_CONFIG);
-        }
-
-        if (!Array.isArray(state.pool) || state.pool.length !== ENVELOPE_COUNT) {
-          state.pool = buildPoolFromConfig(DEFAULT_POOL_CONFIG);
-        }
-      }
-
-      function findClaimByEmail(normalizedEmail) {
-        return state.claims.find(function (c) { return c.normalizedEmail === normalizedEmail; }) || null;
-      }
-
-      function renderHeaderAndLogin() {
-        var pill = byId('whitelist-pill');
-        var hint = byId('domain-hint');
-        if (pill && hint) {
-          var syncSuffix = hasSheetsSync()
-            ? ' • Sheet Lixi2026'
-            : (state.cloudEnabled ? ' • Realtime' : ' • Local');
-          if (state.config.whitelistEnabled) {
-            pill.textContent = 'Whitelist: ' + ALLOWED_EMAILS.size + ' mail' + syncSuffix;
-            pill.className = 'pill ok';
-            hint.textContent = 'Chỉ cho phép email hợp lệ trong danh sách.';
-          } else {
-            pill.textContent = 'Whitelist: Tắt' + syncSuffix;
-            pill.className = 'pill';
-            hint.textContent = 'Đang mở cho mọi email hợp lệ (có thể bật lại Whitelist trong Admin).';
-          }
-        }
-
-        var banner = byId('session-banner');
-        var emailInput = byId('email-input');
-        var dobInput = byId('dob-input');
-        var btnMyClaim = byId('btn-view-my-claim');
-        var statusEl = byId('session-status');
-        var sessionEmailEl = byId('session-email');
-
-        if (!banner || !emailInput || !btnMyClaim || !statusEl || !sessionEmailEl) return;
-
-        if (state.session && state.session.normalizedEmail) {
-          emailInput.value = state.session.rawEmail || state.session.normalizedEmail;
-          if (dobInput && state.session.dob) dobInput.value = state.session.dob;
-          sessionEmailEl.textContent = state.session.normalizedEmail;
-          banner.classList.remove('hidden');
-
-          var existing = findClaimByEmail(state.session.normalizedEmail);
-          if (existing) {
-            statusEl.textContent = 'Đã nhận ' + formatVND(existing.amount);
-            statusEl.className = 'pill ok';
-            btnMyClaim.classList.remove('hidden');
-          } else {
-            statusEl.textContent = 'Chưa nhận • Chọn 1 trong 24 bao lì xì bên dưới để bốc';
-            statusEl.className = 'pill';
-            btnMyClaim.classList.add('hidden');
-          }
-        } else {
-          banner.classList.add('hidden');
-          btnMyClaim.classList.add('hidden');
-        }
-      }
-
-      function renderStats() {
-        var totalEnvelopes = state.pool.length || ENVELOPE_COUNT;
-        var claimedCount = state.claims.length;
-        var remainingCount = Math.max(0, totalEnvelopes - claimedCount);
-        var distributed = state.claims.reduce(function (sum, c) { return sum + Number(c.amount || 0); }, 0);
-        var totalPool = state.pool.reduce(function (sum, p) { return sum + Number(p.amount || 0); }, 0);
-
-        if (byId('stat-claimed')) byId('stat-claimed').textContent = claimedCount + ' / ' + totalEnvelopes;
-        if (byId('stat-remaining')) byId('stat-remaining').textContent = String(remainingCount);
-        if (byId('stat-distributed')) byId('stat-distributed').textContent = formatVND(distributed);
-        if (byId('stat-total')) byId('stat-total').textContent = formatVND(totalPool);
-
-        var qtySum = state.config.poolConfig.reduce(function (s, r) { return s + (Number(r.qty) || 0); }, 0);
-        var note = byId('pool-validation-note');
-        if (note) {
-          note.textContent = 'Pool: ' + qtySum + ' bao';
-          note.className = qtySum === ENVELOPE_COUNT ? 'pill ok' : 'pill';
-        }
-      }
-
-      function renderEnvelopes() {
-        var grid = byId('envelopes-grid');
-        var subtitle = byId('arena-subtitle');
-        if (!grid) return;
-
-        grid.innerHTML = '';
-        var hasSession = Boolean(state.session && state.session.normalizedEmail);
-        var existingClaim = hasSession ? findClaimByEmail(state.session.normalizedEmail) : null;
-
-        if (subtitle) {
-          subtitle.textContent = !hasSession
-            ? 'Đăng nhập email hợp lệ ở trên để mở bao.'
-            : existingClaim
-              ? 'Email này đã nhận ' + formatVND(existingClaim.amount) + ' (Bao #' + existingClaim.envelopeNumber + '). Không thể bốc lại.'
-              : 'Đã đăng nhập: ' + state.session.normalizedEmail + ' — Chọn 1 trong 24 bao lì xì bên dưới để bốc.';
-        }
-
-        state.pool.forEach(function (item, idx) {
-          var envNum = idx + 1;
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'envelope' + (item.claimedByEmail ? ' claimed' : '');
-          btn.disabled = Boolean(item.claimedByEmail) || !hasSession || Boolean(existingClaim) || state.isPicking;
-          btn.innerHTML =
-            '<div class="env-seal">' + (item.claimedByEmail ? '✓' : '福') + '</div>' +
-            '<div class="env-num">Bao #' + envNum + '</div>' +
-            '<div class="env-sub">' + (item.claimedByEmail ? formatVND(item.amount) : 'Chạm để mở') + '</div>';
-          btn.addEventListener('click', function () {
-            handlePickEnvelope(idx, btn);
-          });
-          grid.appendChild(btn);
-        });
-      }
-
-      function renderClaimsTable() {
-        const tbody = document.getElementById('claims-tbody');
-        if (!tbody) return;
-
-        const claimMap = new Map();
-        state.claims.forEach(function (c) {
-          var key = String(c.normalizedEmail || '').trim().toLowerCase();
-          if (key) claimMap.set(key, c);
-        });
-
-        const agentSet = new Set();
-        DEFAULT_MEMBER_CREDENTIALS.forEach(function (m) {
-          agentSet.add(String(m.email || '').trim().toLowerCase());
-        });
-        (state.config.credentials || []).forEach(function (c) {
-          var email = String(c.email || '').trim().toLowerCase();
-          if (email) agentSet.add(email);
-        });
-        (state.config.whitelist || []).forEach(function (email) {
-          var norm = String(email || '').trim().toLowerCase();
-          if (norm) agentSet.add(norm);
-        });
-        claimMap.forEach(function (_claim, email) {
-          agentSet.add(email);
-        });
-
-        const allAgents = Array.from(agentSet).map(function (email) {
-          return {
-            email: email,
-            name: getCsDisplayName(email),
-            claim: claimMap.get(email) || null
-          };
-        });
-
-        allAgents.sort(function (a, b) {
-          if (a.claim && !b.claim) return -1;
-          if (!a.claim && b.claim) return 1;
-          if (a.claim && b.claim) {
-            var tA = Date.parse(a.claim.claimedAt || '') || 0;
-            var tB = Date.parse(b.claim.claimedAt || '') || 0;
-            return tB - tA;
-          }
-          return a.name.localeCompare(b.name, 'vi');
-        });
-
-        if (!allAgents.length) {
-          tbody.innerHTML =
-            '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 20px;">Chưa có danh sách CS.</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = allAgents
-          .map(function (entry, idx) {
-            var c = entry.claim;
-            if (!c) {
-              return (
-                '<tr>' +
-                '<td>' + (idx + 1) + '</td>' +
-                '<td style="font-weight: 600;">' + escapeHtml(entry.name) + '</td>' +
-                '<td></td>' +
-                '<td></td>' +
-                '<td></td>' +
-                '<td></td>' +
-                '<td></td>' +
-                '<td></td>' +
-                '</tr>'
-              );
-            }
-
-            var payout = c.payout || {};
-            var methodLabel = payout.method ? escapeHtml(payout.method) : '';
-            var accountLabel = payout.account ? escapeHtml(payout.account) : '';
-            var canBankQr = Boolean(payout.account && VIETQR_BANK_CODES[payout.method]);
-            var canMomo = Boolean(payout.account && payout.method === 'MoMo');
-            var qrCell = (canBankQr || canMomo)
-              ? '<button class="btn btn-qr-claim" type="button" data-email="' + escapeHtml(c.normalizedEmail) + '" style="padding: 5px 10px; font-size: 0.78rem;">Mở</button>'
-              : '';
-            return (
-              '<tr>' +
-              '<td>' + (idx + 1) + '</td>' +
-              '<td style="font-weight: 600;">' + escapeHtml(entry.name) + '</td>' +
-              '<td>#' + c.envelopeNumber + '</td>' +
-              '<td><span class="amount-tag">' + formatVND(c.amount) + '</span></td>' +
-              '<td>' + methodLabel + '</td>' +
-              '<td style="font-family: monospace; font-size: 0.8rem;">' + accountLabel + '</td>' +
-              '<td>' + escapeHtml(c.claimedAtLabel || '') + '</td>' +
-              '<td>' + qrCell + '</td>' +
-              '</tr>'
-            );
-          })
-          .join('');
-
-        Array.from(tbody.querySelectorAll('.btn-qr-claim')).forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            var email = btn.getAttribute('data-email');
-            var claim = findClaimByEmail(email);
-            if (claim) openQrModal(claim);
-          });
-        });
-      }
-
-      function buildVietQrUrl(claim) {
-        var payout = claim.payout || {};
-        var bankCode = VIETQR_BANK_CODES[payout.method];
-        var account = String(payout.account || '').replace(/\D+/g, '');
-        var amount = Math.max(0, Number(claim.amount) || 0);
-        var csName = getCsDisplayName(claim.normalizedEmail);
-        var addInfo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + csName;
-        return (
-          'https://img.vietqr.io/image/' +
-          encodeURIComponent(bankCode) +
-          '-' +
-          encodeURIComponent(account) +
-          '-compact2.png?amount=' +
-          encodeURIComponent(amount) +
-          '&addInfo=' +
-          encodeURIComponent(addInfo.slice(0, 45))
-        );
-      }
-
-      var lastTransferText = '';
-
-      function openQrModal(claim) {
-        var payout = claim.payout || {};
-        var bankCode = VIETQR_BANK_CODES[payout.method];
-        if (!payout.account) {
-          showToast('Chưa có STK / SĐT để mở thông tin chuyển khoản.', 'info');
-          return;
-        }
-        var csName = getCsDisplayName(claim.normalizedEmail);
-        var memo = 'Li xi 2026 Bao #' + claim.envelopeNumber + ' ' + csName;
-        lastTransferText = csName + ' - ' + payout.method + ' - ' + payout.account + ' - ' + formatVND(claim.amount) + ' - ' + memo;
-
-        if (byId('qr-summary')) {
-          byId('qr-summary').textContent =
-            csName + ' • ' + payout.method + ' • ' + payout.account + ' • ' + formatVND(claim.amount);
-        }
-        if (byId('qr-note')) byId('qr-note').textContent = 'Nội dung: ' + memo;
-
-        if (!bankCode) {
-          if (byId('qr-image')) {
-            byId('qr-image').removeAttribute('src');
-            byId('qr-image').alt = payout.method + ' không hỗ trợ QR VietQR ngân hàng — dùng nút Copy bên dưới.';
-          }
-          if (byId('btn-open-qr-link')) {
-            byId('btn-open-qr-link').href = 'https://nhantien.momo.vn/' + encodeURIComponent(payout.account);
-            byId('btn-open-qr-link').textContent = 'Mở MoMo';
-          }
-          if (byId('qr-modal')) byId('qr-modal').classList.add('open');
-          return;
-        }
-
-        if (byId('qr-image')) {
-          byId('qr-image').removeAttribute('src');
-          byId('qr-image').alt = 'Đang tạo mã QR VietQR...';
-        }
-        if (byId('btn-open-qr-link')) {
-          byId('btn-open-qr-link').href = '#';
-          byId('btn-open-qr-link').textContent = 'Mở ảnh QR';
-        }
-        if (byId('qr-modal')) byId('qr-modal').classList.add('open');
-
-        // Chỉ gọi VietQR sau khi người dùng bấm "Mở"
-        var url = buildVietQrUrl(claim);
-        requestAnimationFrame(function () {
-          if (byId('qr-image')) {
-            byId('qr-image').alt = 'Mã QR VietQR';
-            byId('qr-image').src = url;
-          }
-          if (byId('btn-open-qr-link')) byId('btn-open-qr-link').href = url;
-        });
-      }
-
-      function closeQrModal() {
-        if (byId('qr-image')) byId('qr-image').removeAttribute('src');
-        if (byId('qr-modal')) byId('qr-modal').classList.remove('open');
-      }
-
-      function renderAll() {
-        renderHeaderAndLogin();
-        renderStats();
-        renderEnvelopes();
-        renderClaimsTable();
-      }
-
-      function openResultModal(claim) {
-        state.activeClaimEmail = claim.normalizedEmail;
-        if (byId('result-email')) byId('result-email').textContent = claim.normalizedEmail;
-        if (byId('result-amount')) byId('result-amount').textContent = formatVND(claim.amount);
-        if (byId('result-envelope-label')) {
-          byId('result-envelope-label').textContent =
-            'Bao #' + claim.envelopeNumber + ' • Ghi nhận lúc ' + claim.claimedAtLabel;
-        }
-        if (byId('result-wish')) byId('result-wish').textContent = claim.wish || WISHES[0];
-
-        var payout = claim.payout || {};
-        var hasSavedPayout = Boolean(payout.method && payout.account);
-        var methodEl = byId('payout-method');
-        var accountEl = byId('payout-account');
-        var badgeEl = byId('payout-saved-badge');
-        var payoutForm = byId('payout-form');
-        var btnGoPayout = byId('btn-go-payout');
-        var btnResultOk = byId('btn-result-ok');
-        var btnCloseResult = byId('btn-close-result');
-
-        if (methodEl) methodEl.value = payout.method || '';
-        if (accountEl) accountEl.value = payout.account || '';
-        if (badgeEl) {
-          if (hasSavedPayout) {
-            badgeEl.classList.remove('hidden');
-            badgeEl.className = 'pill ok';
-            badgeEl.textContent = 'Đã lưu';
-          } else {
-            badgeEl.classList.add('hidden');
-          }
-        }
-
-        if (payoutForm) {
-          if (hasSavedPayout) {
-            payoutForm.classList.remove('hidden');
-          } else {
-            payoutForm.classList.add('hidden');
-          }
-        }
-        if (btnGoPayout) {
-          btnGoPayout.textContent = hasSavedPayout
-            ? 'Cập nhật thông tin tài khoản ngân hàng / MoMo ↓'
-            : 'Nhập thông tin tài khoản ngân hàng / MoMo →';
-        }
-        if (btnResultOk) {
-          btnResultOk.classList.toggle('hidden', !hasSavedPayout);
-        }
-        if (btnCloseResult) {
-          btnCloseResult.classList.toggle('hidden', !hasSavedPayout);
-        }
-
-        var modal = byId('result-modal');
-        if (modal) modal.classList.add('open');
-        launchConfetti();
-      }
-
-      function closeResultModal() {
-        var modal = byId('result-modal');
-        if (modal) modal.classList.remove('open');
-        state.activeClaimEmail = null;
-      }
-
-      function handlePickEnvelope(index, btnEl) {
-        if (state.isPicking) return;
-        if (!state.session || !state.session.normalizedEmail) {
-          showToast('Vui lòng đăng nhập email trước khi bốc.', 'error');
-          return;
-        }
-
-        var normEmail = state.session.normalizedEmail;
-        if (!isWhitelisted(normEmail)) {
-          showToast('Email không nằm trong danh sách whitelist.', 'error');
-          return;
-        }
-
-        var existing = findClaimByEmail(normEmail);
-        if (existing) {
-          showToast('Email này đã nhận lì xì rồi!', 'info');
-          openResultModal(existing);
-          return;
-        }
-
-        var item = state.pool[index];
-        if (!item || item.claimedByEmail) {
-          showToast('Bao này đã được mở, hãy chọn bao khác.', 'error');
-          renderEnvelopes();
-          return;
-        }
-
-        state.isPicking = true;
-        if (btnEl) btnEl.classList.add('shaking');
-        renderEnvelopes();
-
-        setTimeout(async function () {
-          var now = new Date();
-          var wish = WISHES[Math.floor(Math.random() * WISHES.length)];
-          var claimDraft = {
-            rawEmail: state.session.rawEmail,
-            normalizedEmail: normEmail,
-            envelopeNumber: index + 1,
-            amount: 0,
-            wish: wish,
-            claimedAt: now.toISOString(),
-            claimedAtLabel: now.toLocaleString('vi-VN'),
-            deviceId: DEVICE_ID,
-            payout: { method: '', account: '', updatedAt: null }
-          };
-
-          var outcome = await writeCloudSnapshot(function (working) {
-            var alreadyEmail = working.claims.find(function (c) {
-              return String(c.normalizedEmail || '').toLowerCase() === normEmail;
-            });
-            if (alreadyEmail) {
-              return { error: 'EMAIL_ALREADY_CLAIMED', existing: alreadyEmail };
-            }
-
-            var targetEnv = working.pool[index];
-            if (!targetEnv || targetEnv.claimedByEmail) {
-              return { error: 'ENVELOPE_ALREADY_CLAIMED' };
-            }
-
-            // Chống gian lận mở nhiều tab/thiết bị cùng lúc: kiểm tra deviceId đã nhận chưa (chỉ cảnh báo nếu cấu hình bật)
-            var claim = Object.assign({}, claimDraft, {
-              amount: Number(targetEnv.amount) || 0
-            });
-
-            // Với 10-24 thiết bị cùng lúc, nếu 1 thiết bị đã bốc cho mail khác thì cảnh báo (vẫn cho phép nếu admin reset/đổi người)
-            var sameDeviceClaim = working.claims.find(function (c) {
-              return c.deviceId && c.deviceId === DEVICE_ID && c.normalizedEmail !== normEmail;
-            });
-            if (sameDeviceClaim) {
-              claim.flaggedSameDevice = true;
-            }
-
-            targetEnv.claimedByEmail = normEmail;
-            targetEnv.claimedAt = claim.claimedAt;
-            working.claims.push(claim);
-
-            state.pool = working.pool;
-            state.claims = working.claims;
-
-            return { ok: true, claim: claim };
-          });
-
-          state.isPicking = false;
-
-          if (outcome && outcome.error === 'EMAIL_ALREADY_CLAIMED') {
-            renderAll();
-            showToast('Email này đã nhận lì xì trên thiết bị khác!', 'info');
-            if (outcome.existing) openResultModal(outcome.existing);
-            return;
-          }
-
-          if (outcome && outcome.error === 'ENVELOPE_ALREADY_CLAIMED') {
-            renderAll();
-            showToast('Bao #' + (index + 1) + ' vừa có người mở trước, hãy chọn bao khác!', 'error');
-            return;
-          }
-
-          saveState();
-          renderAll();
-          openResultModal(outcome.claim);
-          showToast('Nhận lì xì thành công! Vui lòng nhập NH/MoMo & STK.', 'success');
-        }, 650);
-      }
-
-      function exportClaimsCsv() {
-        const claimMap = new Map();
-        state.claims.forEach(function (c) {
-          var key = String(c.normalizedEmail || '').trim().toLowerCase();
-          if (key) claimMap.set(key, c);
-        });
-
-        const agentSet = new Set();
-        DEFAULT_MEMBER_CREDENTIALS.forEach(function (m) {
-          agentSet.add(String(m.email || '').trim().toLowerCase());
-        });
-        (state.config.credentials || []).forEach(function (c) {
-          var email = String(c.email || '').trim().toLowerCase();
-          if (email) agentSet.add(email);
-        });
-        (state.config.whitelist || []).forEach(function (email) {
-          var norm = String(email || '').trim().toLowerCase();
-          if (norm) agentSet.add(norm);
-        });
-        claimMap.forEach(function (_claim, email) {
-          agentSet.add(email);
-        });
-
-        const emails = Array.from(agentSet);
-        if (!emails.length) {
-          showToast('Chưa có dữ liệu để xuất CSV.', 'info');
-          return;
-        }
-        const headers = ['CS_Name', 'Status', 'Envelope', 'Amount_VND', 'Payout_Method', 'Payout_Account', 'Claimed_At'];
-        const rows = emails.map(function (email) {
-          var csName = getCsDisplayName(email);
-          var c = claimMap.get(email);
-          if (!c) {
-            return ['"' + csName.replace(/"/g, '""') + '"', 'Chua_nhan', '', '', '', '', ''].join(',');
-          }
-          var payout = c.payout || {};
-          return [
-            '"' + csName.replace(/"/g, '""') + '"',
-            'Da_nhan',
-            c.envelopeNumber,
-            c.amount,
-            '"' + String(payout.method || '').replace(/"/g, '""') + '"',
-            '"' + String(payout.account || '').replace(/"/g, '""') + '"',
-            '"' + String(c.claimedAtLabel || '').replace(/"/g, '""') + '"'
-          ].join(',');
-        });
-        const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
-        var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = 'lixi-team-2026-claims.csv';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showToast('Đã xuất file CSV (đủ danh sách agent).', 'success');
-      }
-
-      function updatePoolEditorSummary() {
-        var summary = byId('pool-editor-summary');
-        if (!summary) return;
-        var rows = Array.from(document.querySelectorAll('#pool-editor-rows .pool-row'));
-        var totalQty = rows.reduce(function (s, r) {
-          return s + Math.max(0, Number(r.querySelector('.pool-qty').value) || 0);
-        }, 0);
-        var totalAmt = rows.reduce(function (s, r) {
-          var amt = Math.max(0, Number(r.querySelector('.pool-amt').value) || 0);
-          var qty = Math.max(0, Number(r.querySelector('.pool-qty').value) || 0);
-          return s + amt * qty;
-        }, 0);
-        summary.textContent = 'Tổng: ' + totalQty + ' bao • ' + formatVND(totalAmt);
-        summary.className = totalQty === ENVELOPE_COUNT ? 'pill ok' : 'pill';
-      }
-
-      function renderPoolEditorRows() {
-        var wrap = byId('pool-editor-rows');
-        if (!wrap) return;
-        wrap.innerHTML = '';
-        state.config.poolConfig.forEach(function (row, idx) {
-          var div = document.createElement('div');
-          div.className = 'pool-row';
-          div.innerHTML =
-            '<input class="input pool-amt" type="number" min="0" step="1" value="' + Number(row.amount || 0) + '" aria-label="Mệnh giá" />' +
-            '<input class="input pool-qty" type="number" min="0" max="24" step="1" value="' + Number(row.qty || 0) + '" aria-label="Số lượng" />' +
-            '<button class="btn btn-danger pool-del" type="button" style="padding: 9px 11px;">Xóa</button>';
-          div.querySelector('.pool-amt').addEventListener('input', updatePoolEditorSummary);
-          div.querySelector('.pool-qty').addEventListener('input', updatePoolEditorSummary);
-          div.querySelector('.pool-del').addEventListener('click', function () {
-            if (state.config.poolConfig.length <= 1) {
-              showToast('Cần ít nhất 1 dòng mệnh giá.', 'error');
-              return;
-            }
-            state.config.poolConfig.splice(idx, 1);
-            renderPoolEditorRows();
-          });
-          wrap.appendChild(div);
-        });
-        updatePoolEditorSummary();
-      }
-
-      function syncAdminInputs() {
-        renderPoolEditorRows();
-        var toggle = byId('admin-whitelist-toggle');
-        var textarea = byId('admin-whitelist-textarea');
-        var count = byId('admin-whitelist-count');
-        var list = state.config.whitelist || [];
-        var credMap = new Map((state.config.credentials || []).map(function (c) {
-          return [String(c.email || '').toLowerCase(), c.dob];
-        }));
-        if (toggle) toggle.checked = Boolean(state.config.whitelistEnabled);
-        if (textarea) {
-          textarea.value = list.map(function (email) {
-            var dob = credMap.get(email) || (MEMBER_DOB_MAP.get(email) || '');
-            return dob ? (email + '|' + dob) : email;
-          }).join('\n');
-        }
-        if (count) count.textContent = 'Đang có ' + list.length + ' email hợp lệ.';
-      }
-
-      function openAdminModal() {
-        var modal = byId('admin-modal');
-        var gate = byId('admin-pin-gate');
-        var panel = byId('admin-panel');
-        var pinInput = byId('admin-pin-input');
-        if (!modal || !gate || !panel) return;
-
-        modal.classList.add('open');
-        if (state.adminUnlocked) {
-          gate.classList.add('hidden');
-          panel.classList.remove('hidden');
-          syncAdminInputs();
-        } else {
-          gate.classList.remove('hidden');
-          panel.classList.add('hidden');
-          if (pinInput) {
-            pinInput.value = '';
-            pinInput.focus();
-          }
-        }
-      }
-
-      function closeAdminModal() {
-        var modal = byId('admin-modal');
-        if (modal) modal.classList.remove('open');
-      }
-
-      function resetClaimsAndPool() {
-        state.claims = [];
-        state.pool = buildPoolFromConfig(state.config.poolConfig);
-        saveState();
-        renderAll();
-        showToast('Đã reset lượt chơi và xáo lại 24 bao.', 'info');
-      }
-
-      // Bind Admin modal events
-      if (byId('btn-open-admin')) {
-        byId('btn-open-admin').addEventListener('click', openAdminModal);
-      }
-      if (byId('btn-close-admin')) {
-        byId('btn-close-admin').addEventListener('click', closeAdminModal);
-      }
-      if (byId('admin-modal')) {
-        byId('admin-modal').addEventListener('click', function (e) {
-          if (e.target && e.target.id === 'admin-modal') {
-            closeAdminModal();
-          }
-        });
-      }
-      var pinForm = byId('pin-form');
-      if (pinForm) {
-        pinForm.addEventListener('submit', function (e) {
-          e.preventDefault();
-          var pinInput = byId('admin-pin-input');
-          var pin = pinInput ? String(pinInput.value || '').trim() : '';
-          if (pin !== ADMIN_PIN) {
-            showToast('Mã PIN quản trị không đúng.', 'error');
-            if (pinInput) {
-              pinInput.select();
-            }
-            return;
-          }
-          state.adminUnlocked = true;
-          var gate = byId('admin-pin-gate');
-          var panel = byId('admin-panel');
-          if (gate) gate.classList.add('hidden');
-          if (panel) panel.classList.remove('hidden');
-          syncAdminInputs();
-          showToast('Đã mở khóa panel Admin.', 'success');
-        });
-      }
-      if (byId('btn-add-pool-row')) {
-        byId('btn-add-pool-row').addEventListener('click', function () {
-          state.config.poolConfig.push({ amount: 50000, qty: 1 });
-          renderPoolEditorRows();
-        });
-      }
-      if (byId('btn-save-pool')) {
-        byId('btn-save-pool').addEventListener('click', async function () {
-          var rowEls = Array.from(document.querySelectorAll('#pool-editor-rows .pool-row'));
-          var nextConfig = rowEls.map(function (r) {
-            var amt = Math.max(0, Number(r.querySelector('.pool-amt').value) || 0);
-            var qty = Math.max(0, Math.floor(Number(r.querySelector('.pool-qty').value) || 0));
-            return { amount: amt, qty: qty };
-          }).filter(function (item) {
-            return item.qty > 0;
-          });
-
-          var totalQty = nextConfig.reduce(function (sum, item) {
-            return sum + item.qty;
-          }, 0);
-          if (totalQty !== ENVELOPE_COUNT) {
-            showToast('Tổng số bao phải đúng ' + ENVELOPE_COUNT + ' (hiện tại: ' + totalQty + ').', 'error');
-            return;
-          }
-
-          var nextPool = buildPoolFromConfig(nextConfig);
-          await writeCloudSnapshot(function (working) {
-            working.config.poolConfig = nextConfig;
-            working.claims = [];
-            working.pool = nextPool;
-            state.config = working.config;
-            state.claims = working.claims;
-            state.pool = working.pool;
-            return { ok: true };
-          }, { reset: true, skipPull: true });
-
-          saveState();
-          renderAll();
-          updatePoolEditorSummary();
-          showToast('Đã lưu pool và đồng bộ 24 bao cho toàn bộ thiết bị.', 'success');
-        });
-      }
-      if (byId('btn-admin-reset-pool')) {
-        byId('btn-admin-reset-pool').addEventListener('click', async function () {
-          var nextPool = buildPoolFromConfig(state.config.poolConfig);
-          await writeCloudSnapshot(function (working) {
-            working.claims = [];
-            working.pool = nextPool;
-            state.claims = working.claims;
-            state.pool = working.pool;
-            return { ok: true };
-          }, { reset: true, skipPull: true });
-          saveState();
-          renderAll();
-          showToast('Đã reset lượt chơi và xáo lại 24 bao trên mọi thiết bị.', 'info');
-        });
-      }
-
-      // Bind login & session events
-      var emailInputEl = byId('email-input');
-      if (emailInputEl) {
-        emailInputEl.addEventListener('input', function () {
-          setLoginError('');
-        });
-      }
-      var dobInputEl = byId('dob-input');
-      if (dobInputEl) {
-        dobInputEl.addEventListener('input', function () {
-          var digits = this.value.replace(/\D/g, '').slice(0, 8);
-          var formatted = digits;
-          if (digits.length > 4) {
-            formatted = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4);
-          } else if (digits.length > 2) {
-            formatted = digits.slice(0, 2) + '/' + digits.slice(2);
-          }
-          if (this.value !== formatted) {
-            this.value = formatted;
-          }
-          setLoginError('');
-        });
-      }
-
-      var loginForm = byId('login-form');
-      if (loginForm) {
-        loginForm.addEventListener('submit', function (e) {
-          e.preventDefault();
-          var rawEmail = (byId('email-input').value || '').trim();
-          var rawDob = (byId('dob-input') ? byId('dob-input').value : '').trim();
-          var normalizeGmail = true;
-
-          if (!rawEmail || !rawDob) {
-            setLoginError('Vui lòng nhập đầy đủ email và ngày tháng năm sinh (DD/MM/YYYY).');
-            showToast('Vui lòng nhập email và ngày sinh.', 'error');
-            return;
-          }
-
-          var check = isValidMemberCredentials(rawEmail, rawDob);
-          if (!check.ok) {
-            setLoginError(check.reason);
-            showToast(check.reason, 'error');
-            return;
-          }
-
-          setLoginError('');
-          var normalizedEmail = check.normalizedEmail;
-          state.session = {
-            rawEmail: rawEmail,
-            normalizedEmail: normalizedEmail,
-            dob: check.normalizedDob,
-            normalizeGmail: normalizeGmail
-          };
-          saveState();
-          renderAll();
-
-          var existing = findClaimByEmail(normalizedEmail);
-          if (existing) {
-            showToast('Email đã nhận lì xì trước đó. Hiển thị kết quả cũ.', 'info');
-            openResultModal(existing);
-          } else {
-            showToast('Xác thực thành công! Hãy chọn 1 bao lì xì.', 'success');
-          }
-        });
-      }
-
-      if (byId('btn-logout')) {
-        byId('btn-logout').addEventListener('click', function () {
-          state.session = null;
-          saveState();
-          setLoginError('');
-          if (byId('email-input')) byId('email-input').value = '';
-          if (byId('dob-input')) byId('dob-input').value = '';
-          renderAll();
-          showToast('Đã đăng xuất email.', 'info');
-        });
-      }
-
-      if (byId('btn-view-my-claim')) {
-        byId('btn-view-my-claim').addEventListener('click', function () {
-          if (!state.session || !state.session.normalizedEmail) return;
-          var existing = findClaimByEmail(state.session.normalizedEmail);
-          if (existing) {
-            openResultModal(existing);
-          } else {
-            showToast('Bạn chưa bốc bao lì xì nào.', 'info');
-          }
-        });
-      }
-
-      if (byId('btn-export-csv')) {
-        byId('btn-export-csv').addEventListener('click', exportClaimsCsv);
-      }
-
-      if (byId('btn-test-sync')) {
-        byId('btn-test-sync').addEventListener('click', async function () {
-          try {
-            showToast('Đang kiểm tra kết nối Google Sheets...', 'info');
-            await pullFromGoogleSheets();
-            state.cloudEnabled = true;
-            state.cloudStatus = 'Sheet Lixi2026';
-            updateSyncBadge();
-            renderHeaderAndLogin();
-            showToast('Kết nối Sheet Lixi2026 thành công!', 'success');
-          } catch (err) {
-            state.cloudEnabled = false;
-            state.cloudStatus = 'Sheet lỗi';
-            state.lastSyncError = err && err.message ? err.message : String(err);
-            updateSyncBadge();
-            showToast('Lỗi kết nối Sheet: ' + state.lastSyncError, 'error');
-          }
-        });
-      }
-      if (byId('btn-close-result')) byId('btn-close-result').addEventListener('click', closeResultModal);
-      if (byId('btn-go-payout')) {
-        byId('btn-go-payout').addEventListener('click', function () {
-          var payoutForm = byId('payout-form');
-          if (!payoutForm) return;
-          payoutForm.classList.remove('hidden');
-          payoutForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          var methodEl = byId('payout-method');
-          if (methodEl) methodEl.focus();
-        });
-      }
-      if (byId('btn-result-ok')) byId('btn-result-ok').addEventListener('click', function () {
-        var method = (byId('payout-method').value || '').trim();
-        var account = (byId('payout-account').value || '').trim();
-        var existing = state.activeClaimEmail ? findClaimByEmail(state.activeClaimEmail) : null;
-        var hasSavedPayout = Boolean(existing && existing.payout && existing.payout.method && existing.payout.account);
-
-        if (!hasSavedPayout && (!method || !account)) {
-          showToast('Vui lòng chọn NH/MoMo và nhập STK rồi bấm Lưu thông tin CK.', 'error');
-          return;
-        }
-        closeResultModal();
-      });
-      if (byId('payout-form')) {
-        byId('payout-form').addEventListener('submit', async function (e) {
-          e.preventDefault();
-          var method = (byId('payout-method').value || '').trim();
-          var account = (byId('payout-account').value || '').replace(/\s+/g, '').trim();
-
-          if (!method) {
-            showToast('Vui lòng chọn Ngân hàng hoặc MoMo.', 'error');
-            return;
-          }
-          if (!account || account.length < 6) {
-            showToast('Vui lòng nhập STK / SĐT hợp lệ.', 'error');
-            return;
-          }
-
-          var targetEmail = state.activeClaimEmail
-            || (state.session ? state.session.normalizedEmail : null);
-
-          if (!targetEmail) {
-            showToast('Không tìm thấy lượt nhận để lưu thông tin CK.', 'error');
-            return;
-          }
-
-          var updatedAt = new Date().toISOString();
-          var outcome = await writeCloudSnapshot(function (working) {
-            var found = working.claims.find(function (c) {
-              return String(c.normalizedEmail || '').toLowerCase() === targetEmail;
-            });
-            if (!found) return { error: 'NOT_FOUND' };
-            found.payout = {
-              method: method,
-              account: account,
-              updatedAt: updatedAt
-            };
-            state.claims = working.claims;
-            return { ok: true };
-          });
-
-          if (outcome && outcome.error === 'NOT_FOUND') {
-            showToast('Không tìm thấy lượt nhận để lưu thông tin CK.', 'error');
-            return;
-          }
-
-          saveState();
-          renderClaimsTable();
-
-          var badgeEl = byId('payout-saved-badge');
-          if (badgeEl) {
-            badgeEl.classList.remove('hidden');
-            badgeEl.className = 'pill ok';
-            badgeEl.textContent = 'Đã lưu';
-          }
-          if (byId('btn-result-ok')) byId('btn-result-ok').classList.remove('hidden');
-          if (byId('btn-close-result')) byId('btn-close-result').classList.remove('hidden');
-          showToast('Đã lưu và đồng bộ thông tin nhận chuyển khoản.', 'success');
-        });
-      }
-      if (byId('result-modal')) {
-        byId('result-modal').addEventListener('click', function (e) {
-          if (e.target && e.target.id === 'result-modal') {
-            var existing = state.activeClaimEmail ? findClaimByEmail(state.activeClaimEmail) : null;
-            var hasSavedPayout = Boolean(existing && existing.payout && existing.payout.method && existing.payout.account);
-            if (!hasSavedPayout) {
-              showToast('Vui lòng nhập và lưu NH/MoMo & STK trước khi đóng.', 'info');
-              return;
-            }
-            closeResultModal();
-          }
-        });
-      }
-
-      if (byId('admin-whitelist-csv')) {
-        byId('admin-whitelist-csv').addEventListener('change', function (e) {
-          var file = e.target.files && e.target.files[0];
-          if (!file) return;
-          var reader = new FileReader();
-          reader.onload = function () {
-            var currentParsed = parseWhitelistInput(byId('admin-whitelist-textarea').value);
-            var importedParsed = parseWhitelistInput(String(reader.result || ''));
-            var mergedEmails = Array.from(new Set(currentParsed.emails.concat(importedParsed.emails)));
-            var credMap = new Map();
-            currentParsed.credentials.concat(importedParsed.credentials).forEach(function (c) {
-              credMap.set(c.email, c.dob);
-            });
-            byId('admin-whitelist-textarea').value = mergedEmails.map(function (email) {
-              var dob = credMap.get(email);
-              return dob ? (email + '|' + dob) : email;
-            }).join('\n');
-            byId('admin-whitelist-count').textContent = 'Đang có ' + mergedEmails.length + ' email hợp lệ.';
-            showToast('Đã import ' + importedParsed.emails.length + ' email từ CSV.', 'success');
-          };
-          reader.readAsText(file);
-          e.target.value = '';
-        });
-      }
-
-      if (byId('btn-reset-default-whitelist')) {
-        byId('btn-reset-default-whitelist').addEventListener('click', function () {
-          state.config.whitelist = DEFAULT_ALLOWED_EMAILS.slice();
-          state.config.credentials = DEFAULT_MEMBER_CREDENTIALS.map(function (m) {
-            return { email: m.email.toLowerCase(), dob: m.dob };
-          });
-          state.config.whitelistEnabled = true;
-          syncAllowedEmailsSet();
-          saveState();
-          syncAdminInputs();
-          renderAll();
-          showToast('Đã khôi phục 24 email + ngày sinh mặc định.', 'success');
-        });
-      }
-
-      if (byId('btn-save-whitelist')) {
-        byId('btn-save-whitelist').addEventListener('click', async function () {
-          var parsed = parseWhitelistInput(byId('admin-whitelist-textarea').value);
-          var nextEnabled = Boolean(byId('admin-whitelist-toggle').checked);
-          await writeCloudSnapshot(function (working) {
-            working.config.whitelistEnabled = nextEnabled;
-            working.config.whitelist = parsed.emails;
-            if (parsed.credentials.length > 0) {
-              working.config.credentials = parsed.credentials;
-            }
-            state.config = working.config;
-            return { ok: true };
-          });
-          syncAllowedEmailsSet();
-          saveState();
-          renderAll();
-          showToast('Đã lưu và đồng bộ Whitelist (' + ALLOWED_EMAILS.size + ' email).', 'success');
-        });
-      }
-
-      if (byId('btn-reset-email')) {
-        byId('btn-reset-email').addEventListener('click', async function () {
-          var raw = (byId('admin-reset-email-input').value || '').trim();
-          if (!raw) {
-            showToast('Nhập email cần reset.', 'error');
-            return;
-          }
-          var target = normalizeEmail(raw, true);
-          var outcome = await writeCloudSnapshot(function (working) {
-            var claimIdx = working.claims.findIndex(function (c) {
-              return c.normalizedEmail === target || String(c.rawEmail || '').toLowerCase() === raw.toLowerCase();
-            });
-            if (claimIdx === -1) return { error: 'NOT_FOUND' };
-            var removed = working.claims.splice(claimIdx, 1)[0];
-            var envItem = working.pool[removed.envelopeNumber - 1];
-            if (envItem) {
-              envItem.claimedByEmail = null;
-              envItem.claimedAt = null;
-            }
-            working.pool = working.pool;
-            working.claims = working.claims;
-            state.pool = working.pool;
-            state.claims = working.claims;
-            return { ok: true, removed: removed };
-          }, { reset: true });
-
-          if (outcome && outcome.error === 'NOT_FOUND') {
-            showToast('Không tìm thấy lượt nhận của email này.', 'info');
-            return;
-          }
-
-          saveState();
-          renderAll();
-          byId('admin-reset-email-input').value = '';
-          showToast('Đã reset lượt của ' + outcome.removed.normalizedEmail + ' trên mọi thiết bị.', 'success');
-        });
-      }
-
-      if (byId('btn-reset-all-demo')) {
-        byId('btn-reset-all-demo').addEventListener('click', async function () {
-          var nextConfig = {
-            poolConfig: DEFAULT_POOL_CONFIG.map(function (x) { return { amount: x.amount, qty: x.qty }; }),
-            whitelistEnabled: true,
-            whitelist: DEFAULT_ALLOWED_EMAILS.slice(),
-            credentials: DEFAULT_MEMBER_CREDENTIALS.map(function (m) {
-              return { email: m.email.toLowerCase(), dob: m.dob };
-            })
-          };
-          var nextPool = buildPoolFromConfig(nextConfig.poolConfig);
-          await writeCloudSnapshot(function (working) {
-            working.claims = [];
-            working.config = nextConfig;
-            working.pool = nextPool;
-            state.claims = [];
-            state.config = nextConfig;
-            state.pool = nextPool;
-            return { ok: true };
-          }, { reset: true, skipPull: true });
-          state.session = null;
-          syncAllowedEmailsSet();
-          saveState();
-          syncAdminInputs();
-          renderAll();
-          showToast('Đã reset toàn bộ dữ liệu demo trên mọi thiết bị.', 'info');
-        });
-      }
-
-      window.addEventListener('resize', function () {
-        var canvas = byId('confetti-canvas');
-        if (!canvas) return;
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-      });
-
-      // Boot
-      loadState();
-      updateSyncBadge();
+    document.getElementById('csSelect').addEventListener('change', (e) => {
+      currentEmail = e.target.value;
       renderAll();
-      initCloudSync();
     });
+
+    document.getElementById('payoutForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      busy = true;
+      try {
+        state = await apiPost({
+          action: 'payout',
+          email: currentEmail,
+          bankName: document.getElementById('bankName').value.trim(),
+          accountNumber: document.getElementById('accountNumber').value.trim(),
+          accountHolder: document.getElementById('accountHolder').value.trim()
+        });
+        renderAll();
+        alert('Da luu STK len Sheet.');
+      } catch (err) {
+        alert('Loi luu STK: ' + err.message);
+      } finally {
+        busy = false;
+      }
+    });
+
+    document.getElementById('btnSync').addEventListener('click', async () => {
+      try {
+        state = await apiGet();
+        renderAll();
+      } catch (err) {
+        alert('Loi dong bo: ' + err.message);
+      }
+    });
+
+    document.getElementById('btnAdminToggle').addEventListener('click', () => {
+      document.getElementById('adminPanel').classList.toggle('hidden');
+    });
+
+    document.getElementById('btnTestConn').addEventListener('click', async () => {
+      try {
+        state = await apiGet();
+        renderAll();
+        alert(`Ket noi OK - CS: ${(state.csList || []).length}, Da boc: ${Object.keys(state.claims || {}).length}`);
+      } catch (err) {
+        alert('Ket noi that bai: ' + err.message);
+      }
+    });
+
+    document.getElementById('btnResetAll').addEventListener('click', async () => {
+      if (!confirm('Reset sach toan bo du lieu boc bao va STK tren Sheet?')) return;
+      busy = true;
+      try {
+        state = await apiPost({ action: 'reset', reset: true });
+        renderAll();
+        alert('Da reset sach du lieu.');
+      } catch (err) {
+        alert('Loi reset: ' + err.message);
+      } finally {
+        busy = false;
+      }
+    });
+
+    (async function init() {
+      renderAll();
+      try {
+        state = await apiGet();
+        renderAll();
+      } catch (err) {
+        document.getElementById('statusText').textContent = 'Chua ket noi duoc Sheet: ' + err.message;
+      }
+      setInterval(async () => {
+        if (document.hidden || busy) return;
+        try {
+          state = await apiGet();
+          renderAll();
+        } catch (_) {}
+      }, 6000);
+    })();
   </script>
 </body>
 </html>
